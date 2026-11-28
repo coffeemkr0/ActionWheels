@@ -6,7 +6,7 @@ Ideas and planned work for ActionWheels, in rough priority order. Done items mov
 |---|---|---|---|
 | 1 | Keybinds for individual buttons (slots) | Medium | Not started |
 | 2 | Keybinds for individual wheels | Small | Not started |
-| 3 | Show the global cooldown on buttons | Small | Not started |
+| 3 | Show the global cooldown on buttons | Small | Done, unreleased (see CHANGELOG) |
 
 ## 1. Keybinds for individual buttons (slots)
 Press a key to use one slot directly, with the wheel closed, like an action bar button.
@@ -28,14 +28,3 @@ Press a key to open a specific wheel (for example one key for the Hunter wheel, 
   - The openers toggle (open, press again to close). A hold-while-pressed variant may be wanted, to match the key's hold and Auto modes.
   - Position in the list is the wheel's number, so reordering wheels changes which key opens which wheel. Show the wheel's name next to each binding if the Key Bindings screen allows (the binding labels are fixed text), or add a per-wheel **Key** button in the editor that uses the same mechanism as item 1, so the key follows the wheel and not its number.
 - **Risks:** low. Same limit as the action bar macros: renumbering on reorder.
-
-## 3. Show the global cooldown on buttons
-Show the global cooldown (GCD) as a swirl on slices, like the action bars do, so you can see when the next spell can be cast.
-
-- **Today:** a cooldown of 1.5 seconds or less is treated as the GCD and deliberately not drawn, to avoid a swirl flashing after every cast.
-- **How:** add a second, subtle swipe on each slice (separate from the spell's own cooldown swirl, no numbers) driven by the GCD. The game exposes the GCD as the cooldown of spell 61304 (`C_Spell.GetSpellCooldown(61304)`). In combat the numbers are secret, so use the duration object (`C_Spell.GetSpellCooldownDuration(61304)`) and `SetCooldownFromDurationObject`, as the spell cooldowns do. Keep the existing spell cooldown swirl as it is.
-- **Details to decide:**
-  - Which slots: spells only, or also items, macros with `#showtooltip`, and pet commands.
-  - A setting to turn it off (Look tab), on by default.
-  - Whether a spell that is on its own cooldown also shows the GCD swipe (probably not).
-- **Risks:** more updates on a refresh that already runs every 0.1 seconds; the game may hide the GCD value in combat for some spells.

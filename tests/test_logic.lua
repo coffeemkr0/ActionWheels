@@ -1076,6 +1076,82 @@ GetItemCount = function(ref) countCalls[#countCalls + 1] = ref; return 25 end --
 eq(AW.SlotState(stackSlot).count, 25, "the count shown is the total across all stacks")
 GetItemCount = nil
 
+-- ===== global cooldown on slices =====
+local savedCd = GetSpellCooldown
+-- GcdState: plain numbers, none, secret + duration object
+GetSpellCooldown = function(id) if id == 61304 then return 100, 1.5, 1 end return 0, 0, 0 end
+local g = AW.GcdState()
+eq(g.start, 100, "GCD start"); eq(g.dur, 1.5, "GCD duration")
+GetSpellCooldown = function() return 0, 0, 0 end
+eq(next(AW.GcdState()), nil, "no GCD running: empty")
+local GS = {}
+local function gsec() return setmetatable({}, GS) end
+issecretvalue = function(v) return getmetatable(v) == GS end
+local gobj = { "gcd duration object" }
+C_Spell = {
+	GetSpellCooldown = function(id) return { startTime = gsec(), duration = gsec(), isOnGCD = true } end,
+	GetSpellCooldownDuration = function(id) if id == 61304 then return gobj end end,
+}
+local gs = AW.GcdState()
+eq(gs.secret, true, "hidden GCD numbers are flagged"); eq(gs.obj, gobj, "and the duration object is fetched")
+C_Spell, issecretvalue = nil, nil
+-- painting
+AW.Slash("reset")
+AW.P().wheels.main.items[1] = { type = "spell", spell = "Aimed Shot" }
+AW.P().wheels.main.items[2] = { type = "macro", macrotext = "#showtooltip Aimed Shot\n/cast Aimed Shot" }
+AW.P().wheels.main.items[3] = { type = "item", item = "Hearthstone" }
+AW.P().wheels.main.items[4] = { type = "spell", spell = "Kill Command" }
+AW.ApplyLayout()
+GetSpellInfo = function(n) return n end
+local gs1, gs2, gs3, gs4 = _G.ActionWheelsP1S1, _G.ActionWheelsP1S2, _G.ActionWheelsP1S3, _G.ActionWheelsP1S4
+local calls = {}
+for i, sl in ipairs({ gs1, gs2, gs3, gs4 }) do
+	sl.gcd.SetCooldown = function(_, a, b) calls[i] = { a, b } end
+end
+GetSpellCooldown = function(x)
+	if x == 61304 then return 100, 1.5, 1 end
+	if x == "Kill Command" then return 90, 45, 1 end -- a real cooldown of its own
+	return 0, 0, 0
+end
+_G.ActionWheelsPage1:Show()
+AW.RefreshStates()
+eq(calls[1] ~= nil and calls[1][1], 100, "a spell with no cooldown of its own shows the global cooldown")
+eq(calls[1][2], 1.5, "with the GCD length")
+eq(calls[2] ~= nil and calls[2][1], 100, "a #showtooltip macro pointing at a spell does too")
+eq(calls[3], nil, "item slots do not")
+eq(calls[4], nil, "a spell on its own cooldown shows that swirl instead, not the GCD")
+-- GCD over: the swipe clears
+calls = {}
+GetSpellCooldown = function() return 0, 0, 0 end
+AW.RefreshStates()
+eq(calls[1] ~= nil and calls[1][1], 0, "the swipe is cleared when the GCD ends")
+-- setting off
+AW.Slash("gcd")
+eq(AW.P().settings.showGcd, false, "/aw gcd turns it off")
+GetSpellCooldown = function(x) if x == 61304 then return 100, 1.5, 1 end return 0, 0, 0 end
+calls = {}
+gs1.gcdOn = true
+AW.RefreshStates()
+eq(calls[1] ~= nil and calls[1][1], 0, "turning it off clears any swipe")
+AW.Slash("gcd")
+-- combat with hidden numbers: the duration object drives the swipe
+issecretvalue = function(v) return getmetatable(v) == GS end
+C_Spell = {
+	GetSpellCooldown = function(id) return { startTime = gsec(), duration = gsec(), isOnGCD = true } end,
+	GetSpellCooldownDuration = function(id) if id == 61304 then return gobj end end,
+}
+local usedGcdObj
+gs1.gcd.SetCooldownFromDurationObject = function(_, o, clear) usedGcdObj = o end
+_COMBAT = true
+AW.RefreshStates()
+eq(usedGcdObj, gobj, "in combat the global cooldown swipe uses the game's duration object")
+_COMBAT = false
+gs1.gcd.SetCooldownFromDurationObject = nil
+C_Spell, issecretvalue, GetSpellInfo = nil, nil, nil
+for _, sl in ipairs({ gs1, gs2, gs3, gs4 }) do sl.gcd.SetCooldown = nil end
+GetSpellCooldown = savedCd
+AW.Slash("reset")
+
 -- the refresh loop runs on shown pages without errors
 AW.Slash("reset")
 AW.Slash("set 1 spell Aimed Shot")

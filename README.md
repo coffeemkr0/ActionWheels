@@ -27,7 +27,7 @@
 - **Mouse wheel:** scroll while the wheel is open to switch wheels (up = previous). It stops at the first and last wheel. Turn it off or reverse it in Settings or with `/aw scroll on|off|reverse`.
 - **Which wheel the key opens:** the last one you used (the default, remembered across sessions), or the wheel you are editing (`Settings > The key opens`, `/aw opens selected|last`). A wheel with an auto condition such as `[mounted]` still wins while its condition holds.
 - **More than one wheel:** use the `<` `>` arrows in the centre, or bind **Next wheel / Previous wheel**. A slot can open another wheel; that wheel has a **back** button.
-- Each slice shows its **cooldown**, **charges / item count**, and is **grey** when unusable, **blue** without mana and **red** when your target is out of range.
+- Each slice shows its **cooldown** (and the **global cooldown** as a subtle dark swipe on spell slots, `/aw gcd` to turn it off), **charges / item count**, and is **grey** when unusable, **blue** without mana and **red** when your target is out of range.
 
 ## Opening the wheel with the mouse
 No keyboard needed. All of these work in combat:

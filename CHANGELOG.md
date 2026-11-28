@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Global cooldown on spell slots.** Spell slices (and `#showtooltip` macros that point at a spell) now show the global cooldown as a subtle dark swipe, like the action bars, so you can see when the next spell can be cast. A spell with a cooldown of its own shows that swirl instead. Works in combat (it uses the game's cooldown duration object there). Turn it off in Look > *Show the global cooldown on spell slots* or with `/aw gcd`.
+
 ## 1.0.0
 **The first release.** Radial, customizable action bars: press a key and a wheel of actions opens at your cursor; click a slice to cast a spell, use an item, run a macro, command your pet, or open another wheel. It works in combat.
 

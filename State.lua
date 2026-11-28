@@ -401,6 +401,29 @@ function AW.NoteCast(name)
 	AW.RememberBuff(name, true, nil, "your cast")
 end
 
+-- The global cooldown (GCD). The game exposes it as the cooldown of the spell "Global Cooldown"
+-- (id 61304). Returns { start, dur } with plain numbers, { secret = true, obj = <duration object> }
+-- in combat when the numbers are hidden, or {} when no global cooldown is running.
+AW.GCD_SPELL = 61304
+function AW.GcdState()
+	local start, dur
+	if C_Spell and C_Spell.GetSpellCooldown then
+		local c = try(C_Spell.GetSpellCooldown, AW.GCD_SPELL)
+		if type(c) == "table" then start, dur = c.startTime, c.duration end
+	elseif GetSpellCooldown then
+		start, dur = try(GetSpellCooldown, AW.GCD_SPELL)
+	end
+	if secret(start) or secret(dur) then
+		local obj
+		if C_Spell and C_Spell.GetSpellCooldownDuration then obj = try(C_Spell.GetSpellCooldownDuration, AW.GCD_SPELL) end
+		return { secret = true, obj = obj }
+	end
+	if type(start) == "number" and type(dur) == "number" and start > 0 and dur > 0 then
+		return { start = start, dur = dur }
+	end
+	return {}
+end
+
 -- Returns { cdStart, cdDur, cdSecret, cdObject, count, usable, noMana, inRange, active }; any field may be nil.
 -- cdSecret means the cooldown numbers are secret: they may only be handed to a Cooldown frame.
 function AW.SlotState(slot)

@@ -137,6 +137,16 @@ local function BuildSlice(page, i)
 	b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
 	b.cd:SetPoint("CENTER", b, "CENTER", 0, 0)
 	b.cd:EnableMouse(false) -- never let the swirl swallow the click
+	-- the global cooldown: a second, subtler swipe (no numbers), shown only when the spell has no
+	-- cooldown of its own
+	b.gcd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+	b.gcd:SetPoint("CENTER", b, "CENTER", 0, 0)
+	b.gcd:EnableMouse(false)
+	if b.gcd.SetHideCountdownNumbers then b.gcd:SetHideCountdownNumbers(true) end
+	if b.gcd.SetDrawEdge then b.gcd:SetDrawEdge(false) end
+	if b.gcd.SetDrawBling then b.gcd:SetDrawBling(false) end
+	if b.gcd.SetSwipeColor then b.gcd:SetSwipeColor(0, 0, 0, 0.55) end
+	b.gcdOn, b.gcdStart, b.gcdDur = false, false, false
 	b.ring = AW.SquareBorder(b, "BORDER", 2)
 	b.ring:SetVertexColor(0.4, 0.45, 0.55, 1)
 	-- "checked" look of the built-in action bars: the game's own additive highlight over the icon
@@ -741,11 +751,37 @@ local function PaintCooldown(b, st)
 	end
 end
 
+-- The global cooldown swipe: only on spell slices that have no cooldown of their own.
+local function PaintGcd(b, slot, st, gcd)
+	local S = AW.P().settings
+	local show = S.showGcd ~= false and slot.type == "spell" and not st.cdStart and not st.cdSecret
+	if not show then
+		if b.gcdOn then b.gcd:SetCooldown(0, 0); b.gcdOn, b.gcdStart, b.gcdDur = false, false, false end
+		return
+	end
+	if gcd.secret then
+		-- combat: the numbers are hidden, so hand the swipe the game's duration object
+		if gcd.obj and b.gcd.SetCooldownFromDurationObject then
+			b.gcd:SetCooldownFromDurationObject(gcd.obj, true)
+			b.gcdOn, b.gcdStart = true, false
+		end
+	elseif gcd.start then
+		if b.gcdStart ~= gcd.start or b.gcdDur ~= gcd.dur then
+			b.gcd:SetCooldown(gcd.start, gcd.dur)
+			b.gcdStart, b.gcdDur = gcd.start, gcd.dur
+		end
+		b.gcdOn = true
+	elseif b.gcdOn then
+		b.gcd:SetCooldown(0, 0)
+		b.gcdOn, b.gcdStart, b.gcdDur = false, false, false
+	end
+end
+
 local function PaintCount(b, st)
 	if st.count then b.count:SetText(st.count) else b.count:SetText("") end
 end
 
-local function Paint(b, slot)
+local function Paint(b, slot, gcd)
 	if AW.swap then -- swap mode: the chosen slot is green, the rest orange
 		local src = (b.page.wheelId == AW.swap.wheelId and b.index == AW.swap.idx)
 		if src then b.ring:SetVertexColor(0.3, 1, 0.3, 1) else b.ring:SetVertexColor(1, 0.65, 0.1, 1) end
@@ -791,11 +827,13 @@ local function Paint(b, slot)
 	if b.icon.SetDesaturated then b.icon:SetDesaturated(desat) end
 	partOK("cooldown", pcall(PaintCooldown, b, st))
 	partOK("count", pcall(PaintCount, b, st))
+	partOK("global cooldown", pcall(PaintGcd, b, slot, st, gcd or {}))
 end
 
 function AW.RefreshStates()
 	if not (root and ActionWheelsDB and ActionWheelsDB.profile) then return end
 	local p = AW.P()
+	local gcd = AW.GcdState() -- one lookup per refresh, shared by every slice
 	for _, page in pairs(pages) do
 		if page:IsShown() and page.wheelId then
 			local def = p.wheels[page.wheelId]
@@ -804,7 +842,7 @@ function AW.RefreshStates()
 					local slot = def.items[i]
 					if not AW.IsEmpty(slot) and slot.type ~= "pet" and slot.type ~= "wheel" then
 						-- never let a display problem become an error message
-						partOK("slice " .. i, pcall(Paint, page.slices[i], slot))
+						partOK("slice " .. i, pcall(Paint, page.slices[i], slot, gcd))
 					end
 				end
 			end
@@ -869,6 +907,8 @@ local function LayoutPage(page, id, k, count, targets)
 		b.cdStart, b.cdDur = nil, nil
 		b.glow:Hide()
 		b.cd:SetCooldown(0, 0)
+		b.gcd:SetCooldown(0, 0)
+		b.gcdOn, b.gcdStart, b.gcdDur = false, false, false
 		b.count:SetFont("Fonts\\ARIALN.TTF", 14 * fs, "OUTLINE")
 		b.count:SetText("")
 		b.baseRing = { 0.4, 0.45, 0.55 }
@@ -898,6 +938,8 @@ local function LayoutPage(page, id, k, count, targets)
 			b.glow:SetHeight(btn + 2)
 			b.cd:SetWidth(btn - 6)
 			b.cd:SetHeight(btn - 6)
+			b.gcd:SetWidth(btn - 6)
+			b.gcd:SetHeight(btn - 6)
 			local a = (i - 1) * step -- clockwise from the top
 			b:ClearAllPoints()
 			b:SetPoint("CENTER", page, "CENTER", math.sin(a) * radius, math.cos(a) * radius)
