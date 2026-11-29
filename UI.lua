@@ -95,22 +95,37 @@ function UI.Panel(parent, w, h, color)
 	return f
 end
 
--- Button styles: nil (plain outline), "primary" (filled accent: the main action), "danger" (red tint:
--- deletes / clears). A selected button (tabs, the chosen wheel or slot type) is accent-filled too.
+-- Button styles. A raised button has a lighter fill than the text boxes, a bevel (light top edge, dark
+-- bottom edge), a hover glow and a pressed look, so it reads as clickable. Colour says what it does:
+--   default  steel     ordinary actions (Copy, Move, Swap, Export...)
+--   primary  blue      the main action (Save slot, Import); also the selected tab / type / wheel
+--   success  green     adds something (New)
+--   danger   red       deletes or clears (Delete, Clear slot, Restore)
+--   key      purple    key bindings (Set key)
+--   info     teal      shortcuts to elsewhere (To action bar, Export)
+--   warn     amber     resets (Reset position)
+--   row      (list rows) a quiet row that turns blue when selected;  flat: a plain label, not clickable
+UI.styles = {
+	default = { fill = { 0.19, 0.21, 0.29 }, border = { 0.40, 0.44, 0.56 }, text = { 0.93, 0.94, 0.98 } },
+	primary = { fill = { 0.18, 0.42, 0.84 }, border = { 0.42, 0.66, 1.00 }, text = { 1.00, 1.00, 1.00 } },
+	success = { fill = { 0.12, 0.44, 0.26 }, border = { 0.32, 0.78, 0.50 }, text = { 0.92, 1.00, 0.95 } },
+	danger = { fill = { 0.50, 0.14, 0.16 }, border = { 0.90, 0.40, 0.42 }, text = { 1.00, 0.90, 0.90 } },
+	key = { fill = { 0.34, 0.22, 0.60 }, border = { 0.64, 0.50, 0.94 }, text = { 0.96, 0.93, 1.00 } },
+	info = { fill = { 0.10, 0.40, 0.46 }, border = { 0.32, 0.74, 0.82 }, text = { 0.92, 0.99, 1.00 } },
+	warn = { fill = { 0.50, 0.34, 0.08 }, border = { 0.94, 0.70, 0.28 }, text = { 1.00, 0.96, 0.84 } },
+	row = { fill = { 0.13, 0.14, 0.20 }, border = { 0.13, 0.14, 0.20 }, text = { 0.90, 0.91, 0.96 } },
+	flat = { fill = { 0.10, 0.10, 0.14 }, border = { 0.10, 0.10, 0.14 }, text = { 0.78, 0.80, 0.88 }, flat = true },
+}
+local SELECTED = { fill = { 0.18, 0.42, 0.84 }, border = { 0.42, 0.66, 1.00 }, text = { 1, 1, 1 } }
+
 local function styleButton(b)
-	local bgc, bc, tc
-	if b.selected then
-		bgc, bc, tc = { C.accent[1] * 0.45, C.accent[2] * 0.45, C.accent[3] * 0.45 }, C.accent, C.text
-	elseif b.style == "primary" then
-		bgc, bc, tc = { C.accent[1] * 0.75, C.accent[2] * 0.75, C.accent[3] * 0.75 }, C.accent, { 1, 1, 1 }
-	elseif b.style == "danger" then
-		bgc, bc, tc = { 0.26, 0.09, 0.10 }, { 0.75, 0.30, 0.30 }, { 1, 0.78, 0.78 }
-	else
-		bgc, bc, tc = C.panel, C.line, C.text
-	end
-	b.bg:SetVertexColor(bgc[1], bgc[2], bgc[3], 1)
-	b.border:SetVertexColor(bc[1], bc[2], bc[3], 1)
-	b.label:SetTextColor(tc[1], tc[2], tc[3])
+	local st = b.selected and SELECTED or UI.styles[b.style or "default"]
+	b.bg:SetVertexColor(st.fill[1], st.fill[2], st.fill[3], st.flat and 0 or 1)
+	b.border:SetVertexColor(st.border[1], st.border[2], st.border[3], st.flat and 0 or 1)
+	b.label:SetTextColor(st.text[1], st.text[2], st.text[3])
+	local bevel = not (st.flat or b.style == "row") or b.selected
+	if b.selected and b.style == "row" then bevel = false end
+	if bevel then b.bevelTop:Show(); b.bevelBot:Show() else b.bevelTop:Hide(); b.bevelBot:Hide() end
 end
 
 -- A flat button. SetText / GetText / SetSelected are provided; the click handler is the OnClick script
@@ -119,6 +134,7 @@ function UI.Button(parent, text, w, h, onClick, style)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetWidth(w)
 	b:SetHeight(h or 24)
+	if style and not UI.styles[style] then error("unknown button style '" .. tostring(style) .. "'") end
 	b.selected = false
 	b.style = style or false
 	b.textValue = text or ""
@@ -129,7 +145,29 @@ function UI.Button(parent, text, w, h, onClick, style)
 	b.hl = b:CreateTexture(nil, "HIGHLIGHT")
 	b.hl:SetAllPoints(b)
 	b.hl:SetTexture(WHITE)
-	b.hl:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.22)
+	b.hl:SetVertexColor(1, 1, 1, 0.14) -- hover: brighten whatever colour the button is
+	-- bevel: a light line along the top and a dark one along the bottom make it look raised
+	b.bevelTop = b:CreateTexture(nil, "ARTWORK")
+	b.bevelTop:SetTexture(WHITE)
+	b.bevelTop:SetHeight(1)
+	b.bevelTop:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+	b.bevelTop:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, -1)
+	b.bevelTop:SetVertexColor(1, 1, 1, 0.20)
+	b.bevelBot = b:CreateTexture(nil, "ARTWORK")
+	b.bevelBot:SetTexture(WHITE)
+	b.bevelBot:SetHeight(1)
+	b.bevelBot:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
+	b.bevelBot:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+	b.bevelBot:SetVertexColor(0, 0, 0, 0.40)
+	-- pressed: darken while the mouse is down
+	b.pressed = b:CreateTexture(nil, "OVERLAY")
+	b.pressed:SetAllPoints(b)
+	b.pressed:SetTexture(WHITE)
+	b.pressed:SetVertexColor(0, 0, 0, 0.30)
+	b.pressed:Hide()
+	b:SetScript("OnMouseDown", function(self) if self.style ~= "flat" then self.pressed:Show() end end)
+	b:SetScript("OnMouseUp", function(self) self.pressed:Hide() end)
+	b:SetScript("OnLeave", function(self) self.pressed:Hide() end)
 	b.label = UI.Text(b, text, 12, C.text, w - 8, "CENTER")
 	b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
 	if b.label.SetWordWrap then b.label:SetWordWrap(false) end

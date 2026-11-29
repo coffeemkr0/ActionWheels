@@ -238,7 +238,7 @@ local function BuildWheelsTab(t)
 			AW.ApplyLayout()
 			sel = 1
 			RefreshWheels()
-		end, 22)
+		end, 22, "row")
 	end
 	L.gap = 8
 	L:Mark("below") -- everything from here on moves up when there are fewer than 8 wheels
@@ -252,7 +252,7 @@ local function BuildWheelsTab(t)
 			if not id then AW.Print(err) return end
 			p.current = id
 			AW.ApplyLayout(); sel = 1; RefreshWheels()
-		end },
+		end, nil, "success" },
 		{ "Copy", function()
 			if Locked() then return end
 			local p = AW.P()
@@ -322,12 +322,12 @@ local function BuildWheelsTab(t)
 			local _, id = Cur()
 			if mb == "RightButton" then AW.AssignKey(id, nil, "") return end
 			AW.CaptureKey("opening this wheel", function(k) AW.AssignKey(id, nil, k) end)
-		end },
+		end, nil, "key" },
 		{ "To action bar", function()
 			if Locked() then return end
 			local _, id = Cur()
 			AW.MakeActionBarMacro(id)
-		end },
+		end, nil, "info" },
 	}, 24)
 	frame.wheelKeyBtn = kb[1]
 
@@ -341,7 +341,7 @@ local function BuildWheelsTab(t)
 			def.slots = math.max(AW.MINSLOTS, def.slots - 1)
 			AW.ApplyLayout(); RefreshWheels()
 		end, 40 },
-		{ "", nil },
+		{ "", nil, nil, "flat" },
 		{ "+", function()
 			if Locked() then return end
 			local _, _, def = Cur()
@@ -409,7 +409,7 @@ local function BuildWheelsTab(t)
 		if not def.items[sel] then AW.Print("Put something in the slot first, then give it a key.") return end
 		if mb == "RightButton" then AW.AssignKey(id, sel, "") return end
 		AW.CaptureKey("slot " .. sel, function(k) AW.AssignKey(id, sel, k) end)
-	end, 24)
+	end, 24, "key")
 	R:Space(6)
 	-- the actions: Save is the main one (filled), Clear is destructive (red)
 	R:Buttons({
@@ -507,7 +507,7 @@ local function BuildSettingsTab(t)
 		{ "Last wheel -> action bar", function()
 			if Locked() then return end
 			AW.MakeActionBarMacro("last")
-		end },
+		end, nil, "info" },
 	}, 26)
 	B:Space(8)
 	B:Header("Reset")
@@ -577,7 +577,7 @@ local function BuildTrackerTab(t)
 	B:Check("Flash an icon when it is ready", function() return TR().flash end, function(v) TR().flash = v end)
 	B:Check("Play a sound when it is ready", function() return TR().sound end, function(v) TR().sound = v end)
 	B:Check("Unlock to move (shows a blue box to drag)", function() return not TR().locked end, function(v) TR().locked = not v; AW.TrackerRefresh() end)
-	B:Button("Reset position", function() AW.TrackerResetPosition() end, 26)
+	B:Button("Reset position", function() AW.TrackerResetPosition() end, 26, "warn")
 	B:Note("Shift + drag any icon moves it even when locked.", 11)
 	B:Space(6)
 	B:Note("To always show a spell, tick \"On the cooldown strip\" on its slot in the Wheels tab. Spells with long cooldowns also appear while they cool down and for a few seconds after. Items are not tracked yet.", 11)
@@ -605,13 +605,13 @@ local function BuildShareTab(t)
 			frame.shareBox:HighlightText()
 			frame.shareBox:SetFocus()
 			status("Wheel exported. Press Ctrl+C to copy it.")
-		end, 180 },
+		end, 180, "info" },
 		{ "Export all wheels", function()
 			frame.shareBox:SetText(AW.ExportWheels())
 			frame.shareBox:HighlightText()
 			frame.shareBox:SetFocus()
 			status("All wheels exported. Press Ctrl+C to copy it.")
-		end, 180 },
+		end, 180, "info" },
 		{ "Import", function()
 			if Locked() then return end
 			local text = frame.shareBox:GetText()
@@ -676,7 +676,7 @@ local function Build()
 	local verText = UI.Text(frame, type(ver) == "string" and ("v" .. ver) or "", 11, UI.c.muted, nil, "LEFT")
 	verText:SetPoint("LEFT", title, "RIGHT", 8, -2) -- right after the title, whatever its width
 	UI.Record("window", "version", 16 + 130 + 8, 17, 60, 14, WIN_W, WIN_H)
-	local close = UI.Button(frame, "x", 28, 24, function() frame:Hide() end)
+	local close = UI.Button(frame, "x", 28, 24, function() frame:Hide() end, "danger")
 	close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -10)
 	UI.Record("window", "close", WIN_W - 12 - 28, 10, 28, 24, WIN_W, WIN_H)
 	frame:Hide()

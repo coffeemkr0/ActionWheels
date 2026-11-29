@@ -1333,6 +1333,22 @@ AW.ShowConfig()
 local scf = AW.ConfigFrame()
 eq(scf.rightStack ~= nil and scf.leftStack ~= nil, true, "the panes keep their stacks for re-layout")
 AW.HideConfig()
+-- button styles: every one exists, text is readable on its fill, unknown styles are refused
+local function lum(c)
+	local function f(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
+	return 0.2126 * f(c[1]) + 0.7152 * f(c[2]) + 0.0722 * f(c[3])
+end
+local function contrast(a, b) local la, lb = lum(a), lum(b); if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
+local names = {}
+for name, st in pairs(AW.UI.styles) do
+	names[#names + 1] = name
+	eq(contrast(st.text, st.fill) >= 4.5, true, "button style '" .. name .. "' has readable text (contrast " .. string.format("%.1f", contrast(st.text, st.fill)) .. ")")
+	AW.UI.Button(UIParent, "x", 40, 20, nil, name)
+end
+eq(#names >= 9, true, "the button palette has its styles")
+eq(pcall(AW.UI.Button, UIParent, "x", 40, 20, nil, "nonsense"), false, "an unknown button style is an error, not a silent fallback")
+-- raised buttons are visibly lighter than the text boxes beside them
+eq(lum(AW.UI.styles.default.fill) > lum(AW.UI.c.field) * 3, true, "a plain button is clearly lighter than a text box")
 -- the ring preview: neighbouring slot buttons never touch, even with 12 slots
 local function ringGap(n, size, r) return 2 * r * math.sin(math.pi / n) - size end
 eq(ringGap(12, 50, 118) > 0, true, "12 preview slots do not touch")
