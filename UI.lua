@@ -379,6 +379,37 @@ function UI.Slider(parent, min, max, step, get, set, onText, w)
 	end)
 	s.refresh = function() s:SetValue(get()); if onText then onText(get()) end end
 	addRefresher(s.refresh)
+
+	-- Click (or click and drag) anywhere on the track to put the value there, snapped to the step.
+	s.dragging = false
+	local function valueFromCursor()
+		local cx = GetCursorPosition()
+		cx = cx / s:GetEffectiveScale()
+		local left, width = s:GetLeft(), s:GetWidth()
+		local f = (cx - left) / width
+		if f < 0 then f = 0 elseif f > 1 then f = 1 end
+		local v = min + f * (max - min)
+		v = math.floor((v - min) / step + 0.5) * step + min
+		if v < min then v = min elseif v > max then v = max end
+		return math.floor(v * 10000 + 0.5) / 10000
+	end
+	s:SetScript("OnMouseDown", function(self, button)
+		if button ~= "LeftButton" then return end
+		if readOnly(self) then AW.LockedMessage() return end
+		self.dragging = true
+		self:SetValue(valueFromCursor())
+	end)
+	s:SetScript("OnMouseUp", function(self) self.dragging = false end)
+	s:SetScript("OnUpdate", function(self)
+		if self.dragging then self:SetValue(valueFromCursor()) end
+	end)
+	-- one step up or down (the - and + buttons beside a slider use this)
+	function s:Nudge(dir)
+		if readOnly(self) then AW.LockedMessage() return end
+		local v = get() + dir * step
+		if v < min then v = min elseif v > max then v = max end
+		self:SetValue(math.floor(v * 10000 + 0.5) / 10000)
+	end
 	return s
 end
 
@@ -500,9 +531,15 @@ function Stack:Slider(label, min, max, step, get, set, fmt)
 	UI.Record(self.name, "slider value " .. label, self.x + self.w - 56, self.y + self.cur, 56, 14, self.cw, self.ch)
 	track(self, val, self.w - 56, self.y + self.cur)
 	self.cur = self.cur + 16
-	local s = UI.Slider(self.parent, min, max, step, get, set, function(v) val:SetText(string.format(fmt or "%d", v)) end, self.w)
-	place(self, s, "slider " .. label, 0, self.w, 16)
-	advance(self, 16)
+	-- [-] track [+]: click the track to jump, or the buttons to step
+	local s = UI.Slider(self.parent, min, max, step, get, set, function(v) val:SetText(string.format(fmt or "%d", v)) end, self.w - 52)
+	local minus = UI.Button(self.parent, "-", 22, 18, function() s:Nudge(-1) end)
+	local plus = UI.Button(self.parent, "+", 22, 18, function() s:Nudge(1) end)
+	place(self, minus, "slider minus " .. label, 0, 22, 18)
+	place(self, s, "slider " .. label, 26, self.w - 52, 18)
+	place(self, plus, "slider plus " .. label, self.w - 22, 22, 18)
+	s.minus, s.plus = minus, plus
+	advance(self, 18)
 	return s
 end
 

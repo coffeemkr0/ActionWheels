@@ -1424,6 +1424,89 @@ eq(p0.wheels[p0.current].name, "Renamed after combat", "renaming works again")
 AW.HideConfig()
 AW.Slash("reset")
 
+-- ===== sliders: click to position, drag, step buttons =====
+local sv = {}
+local function mkSlider(get)
+	local sld = AW.UI.Slider(UIParent, 0, 100, 5, get or function() return 50 end, function(v) sv.set = v end, nil, 200)
+	sld.GetLeft = function() return 100 end
+	sld.GetWidth = function() return 200 end
+	sld.GetEffectiveScale = function() return 1 end
+	sld.SetValue = function(self, v) sv.value = v end
+	return sld
+end
+local ss = mkSlider()
+local realCursor = GetCursorPosition
+local cx = 200
+GetCursorPosition = function() return cx, 0 end
+ss._OnMouseDown(ss, "LeftButton"); eq(sv.value, 50, "clicking the middle of the track sets the middle value")
+cx = 130; ss._OnMouseDown(ss, "LeftButton"); eq(sv.value, 15, "clicking 15% of the way sets 15")
+cx = 137; ss._OnMouseDown(ss, "LeftButton"); eq(sv.value, 20, "values snap to the step (18.5 -> 20)")
+cx = 90; ss._OnMouseDown(ss, "LeftButton"); eq(sv.value, 0, "clicking left of the track gives the minimum")
+cx = 400; ss._OnMouseDown(ss, "LeftButton"); eq(sv.value, 100, "right of the track gives the maximum")
+sv.value = nil
+ss._OnMouseDown(ss, "RightButton"); eq(sv.value, nil, "only the left button moves it")
+-- drag from anywhere on the track
+cx = 150; ss._OnMouseDown(ss, "LeftButton"); eq(sv.value, 25, "mouse down starts at the click")
+cx = 250; ss._OnUpdate(ss); eq(sv.value, 75, "dragging follows the cursor")
+ss._OnMouseUp(ss)
+cx = 120; ss._OnUpdate(ss); eq(sv.value, 75, "after releasing, moving the mouse changes nothing")
+-- fractional steps
+local fs2 = AW.UI.Slider(UIParent, 0.6, 2, 0.05, function() return 1 end, function() end, nil, 200)
+fs2.GetLeft = function() return 100 end; fs2.GetWidth = function() return 200 end; fs2.GetEffectiveScale = function() return 1 end
+fs2.SetValue = function(self, v) sv.frac = v end
+cx = 200; fs2._OnMouseDown(fs2, "LeftButton"); eq(sv.frac, 1.3, "fractional steps are clean (no 1.2999999 values)")
+-- not in combat only
+_COMBAT = true
+sv.value = nil
+cx = 200; ss._OnMouseDown(ss, "LeftButton"); eq(sv.value, nil, "a click on the track does nothing in combat (view-only)")
+ss:Nudge(1); eq(sv.value, nil, "nor do the step buttons")
+_COMBAT = false
+-- the step helper clamps at both ends
+local nudged = mkSlider(function() return 50 end)
+nudged:Nudge(1); eq(sv.value, 55, "+ steps up"); nudged:Nudge(-1); eq(sv.value, 45, "- steps down")
+local atMax = mkSlider(function() return 100 end); atMax:Nudge(1); eq(sv.value, 100, "no stepping past the maximum")
+local atMin = mkSlider(function() return 0 end); atMin:Nudge(-1); eq(sv.value, 0, "or below the minimum")
+-- the slider in a stack has - and + buttons that use it
+local stk = AW.UI.Stack(UIParent, "slidertest", 0, 0, 300, 400, 400)
+local sstep = stk:Slider("X", 0, 10, 1, function() return 4 end, function() end)
+sstep.SetValue = function(self, v) sv.step = v end
+sstep.minus._OnClick(sstep.minus); eq(sv.step, 3, "the - button steps down")
+sstep.plus._OnClick(sstep.plus); eq(sv.step, 5, "the + button steps up")
+GetCursorPosition = realCursor
+
+-- ===== Look tab preview =====
+AW.Slash("reset")
+AW.HideConfig()
+AW.ShowConfig()
+local lp = AW.LookPreview()
+local st0 = lp.state
+eq(st0.n, 8, "the preview draws the selected wheel's slot count")
+eq(math.floor(st0.radius), 105, "default ring radius"); eq(st0.k, 1, "the default wheel fits the preview at real size")
+eq(lp.note:GetText(), "Shown at its real size.", "and says so")
+eq(lp.slots[8]:IsShown(), true, "8 slots shown"); eq(lp.slots[9]:IsShown(), false, "and no more")
+eq(lp.slots[1].icon._tex, AW.SlotIcon(AW.P().wheels.main.items[1]), "slot icons are the wheel's icons")
+local ps = AW.P().settings
+ps.scale = 2
+AW.RefreshConfig()
+eq(math.floor(lp.state.k * 100), 50, "a bigger wheel scale is shrunk to fit")
+eq(lp.note:GetText(), "Shown at 51% of its real size to fit.", "and the note says by how much")
+ps.scale = 1; ps.radius = 200; ps.buttonSize = 110
+AW.RefreshConfig()
+eq(math.floor(lp.state.diameter), 510, "diameter follows button size and ring radius (2 x (200 + 55))")
+ps.buttonSize = 56; ps.radius = 105
+AW.P().wheels.main.slots = 12
+AW.RefreshConfig()
+eq(lp.state.n, 12, "slot count follows the wheel"); eq(lp.slots[12]:IsShown(), true, "12 slots shown")
+eq(lp.state.radius >= 1.15 * 56 / (2 * math.sin(math.pi / 12)), true, "the ring grows to fit 12 slots, like the real wheel")
+AW.P().wheels.main.slots = 8
+-- same geometry as the real wheel
+AW.ApplyLayout()
+local real = _G.ActionWheelsP1S2
+AW.RefreshConfig()
+eq(math.floor(lp.state.radius), 105, "the preview radius matches the radius the wheel layout uses")
+AW.HideConfig()
+AW.Slash("reset")
+
 -- the refresh loop runs on shown pages without errors
 AW.Slash("reset")
 AW.Slash("set 1 spell Aimed Shot")

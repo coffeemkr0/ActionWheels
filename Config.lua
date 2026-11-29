@@ -44,7 +44,7 @@ local KINDS = {
 local RING_R, RING_BTN = 118, 50
 local RING_TOP = 68 -- top of the preview area inside the centre pane
 local ringButtons = {}
-local RefreshWheels
+local RefreshWheels, RefreshLookPreview
 
 ---------------------------------------------------------------------------
 -- Wheels tab: wheel list | wheel preview | slot editor
@@ -129,6 +129,7 @@ RefreshWheels = function()
 	frame.slotKeyBtn:SetText((sl and sl.key) and Short(sl.key) or "Set key")
 	frame.wheelKeyBtn:SetText(def.key and ("Key: " .. Short(def.key)) or "Key: none")
 	UI.Refresh() -- checkboxes, cycles and sliders re-read their values
+	RefreshLookPreview()
 end
 
 local function SelectSlot(i)
@@ -545,20 +546,149 @@ local function BuildSettingsTab(t)
 end
 
 ---------------------------------------------------------------------------
+-- Look tab preview: a live, scaled copy of the wheel that follows the sliders. It uses the same
+-- formulas as the real wheel (Wheel.lua, LayoutPage), so the proportions match.
+---------------------------------------------------------------------------
+local PV_AREA = 270 -- the square the preview must fit in
+local pv
+
+RefreshLookPreview = function()
+	if not pv then return end
+	local S = AW.P().settings
+	local _, id, def = Cur()
+	local btn, hs, fs, scale = S.buttonSize or 56, S.hubScale or 1, S.fontScale or 1, S.scale or 1
+	local n = def.slots
+	-- the real wheel's ring radius (see LayoutPage)
+	local minR = math.max(48 * hs + btn / 2 + 8, 1.15 * btn / (2 * math.sin(math.pi / n)))
+	local radius = math.max(S.radius or 105, minR)
+	local diameter = (2 * (radius + btn / 2)) * scale
+	local k = math.min(1, PV_AREA / diameter) -- shrink to fit when the real wheel would be bigger
+	local f = scale * k                        -- the factor applied to every real size
+	local FONT = "Fonts\\ARIALN.TTF"
+	local function font(fsx, size) fsx:SetFont(FONT, math.max(6, size)) end
+
+	-- the hub
+	pv.hub:SetWidth(96 * hs * f)
+	pv.hub:SetHeight(96 * hs * f)
+	font(pv.name, 12 * fs * f)
+	pv.name:SetWidth(84 * hs * f)
+	pv.name:SetText(def.name)
+	pv.name:ClearAllPoints()
+	pv.name:SetPoint("CENTER", pv.center, "CENTER", 0, 20 * hs * f)
+	font(pv.num, 10 * fs * f)
+	pv.num:SetText("1/" .. #AW.P().order)
+	pv.num:ClearAllPoints()
+	pv.num:SetPoint("CENTER", pv.center, "CENTER", 0, -8 * hs * f)
+	for i, side in ipairs({ -1, 1 }) do
+		local a = pv.arrows[i]
+		a:SetWidth(22 * hs * f)
+		a:SetHeight(18 * hs * f)
+		a:ClearAllPoints()
+		a:SetPoint("CENTER", pv.center, "CENTER", side * 26 * hs * f, -8 * hs * f)
+		font(a.t, 12 * fs * f)
+	end
+	-- the slots
+	local step = 2 * math.pi / n
+	for i = 1, AW.MAXSLOTS do
+		local b = pv.slots[i]
+		if i <= n then
+			local a = (i - 1) * step
+			b:SetWidth(btn * f)
+			b:SetHeight(btn * f)
+			b:ClearAllPoints()
+			b:SetPoint("CENTER", pv.center, "CENTER", math.sin(a) * radius * f, math.cos(a) * radius * f)
+			b.icon:SetWidth(math.max(2, (btn - 6) * f))
+			b.icon:SetHeight(math.max(2, (btn - 6) * f))
+			local slot = def.items[i]
+			local tex = AW.SlotIcon(slot)
+			if tex then b.icon:SetTexture(tex); b.icon:Show() else b.icon:Hide() end
+			local cr, cg, cb = AW.SlotColor(slot)
+			if cr then b.border:SetVertexColor(cr, cg, cb, 1) else b.border:SetVertexColor(0.4, 0.45, 0.55, 1) end
+			font(b.count, 14 * fs * f)
+			b.count:SetText(i == 1 and "3" or "") -- a sample item count, to show the text size
+			b:Show()
+		else
+			b:Hide()
+		end
+	end
+	pv.state = { radius = radius, diameter = diameter, k = k, f = f, n = n }
+	pv.note:SetText(k < 1 and string.format("Shown at %d%% of its real size to fit.", math.floor(k * 100 + 0.5))
+		or "Shown at its real size.")
+end
+
+AW.LookPreview = function() return pv end
+
+local function BuildLookPreview(t, x, y, w, h)
+	local C = UI.c
+	local panel = UI.Panel(t, w, h)
+	panel:SetPoint("TOPLEFT", t, "TOPLEFT", x, -y)
+	UI.Record("look", "wheel preview", x, y, w, h, TAB_W, TAB_H)
+	local P = UI.Stack(panel, "look-preview", 10, 10, w - 20, w, h)
+	P:Header("Preview")
+	pv = { slots = {}, arrows = {} }
+	pv.center = CreateFrame("Frame", nil, panel)
+	pv.center:SetWidth(1)
+	pv.center:SetHeight(1)
+	pv.center:SetPoint("TOPLEFT", panel, "TOPLEFT", w / 2, -(34 + PV_AREA / 2))
+	pv.hub = pv.center:CreateTexture(nil, "BACKGROUND")
+	pv.hub:SetTexture("Interface\\AddOns\\ActionWheels\\Textures\\Circle")
+	pv.hub:SetVertexColor(0.04, 0.04, 0.08, 0.95)
+	pv.hub:SetPoint("CENTER", pv.center, "CENTER", 0, 0)
+	pv.name = UI.Text(panel, "", 12, C.gold, nil, "CENTER")
+	pv.num = UI.Text(panel, "", 10, C.muted, nil, "CENTER")
+	for i = 1, 2 do
+		local a = CreateFrame("Frame", nil, panel)
+		a.bg = a:CreateTexture(nil, "BACKGROUND")
+		a.bg:SetAllPoints(a)
+		a.bg:SetTexture(WHITE)
+		a.bg:SetVertexColor(0.19, 0.21, 0.29, 1)
+		a.t = UI.Text(a, i == 1 and "<" or ">", 12, C.text, nil, "CENTER")
+		a.t:SetPoint("CENTER", a, "CENTER", 0, 0)
+		pv.arrows[i] = a
+	end
+	for i = 1, AW.MAXSLOTS do
+		local b = CreateFrame("Frame", nil, panel)
+		b.bg = b:CreateTexture(nil, "BACKGROUND")
+		b.bg:SetAllPoints(b)
+		b.bg:SetTexture(WHITE)
+		b.bg:SetVertexColor(0.05, 0.05, 0.09, 0.92)
+		b.icon = b:CreateTexture(nil, "ARTWORK")
+		b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
+		b.border = AW.SquareBorder(b, "OVERLAY", 2)
+		b.count = UI.Text(b, "", 14, { 1, 1, 1 }, nil, "RIGHT")
+		b.count:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
+		pv.slots[i] = b
+	end
+	pv.note = UI.Text(panel, "", 11, C.muted, w - 20, "LEFT")
+	pv.note:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 10, 10)
+	UI.Record("look-preview", "preview note", 10, h - 24, w - 20, 14, w, h)
+	UI.Record("look-preview", "preview area", 50, 34, PV_AREA, PV_AREA, w, h)
+end
+
+---------------------------------------------------------------------------
 -- Look tab
 ---------------------------------------------------------------------------
 local function BuildLookTab(t)
+	-- a size setting: refused in combat, applied to the real wheel, and shown in the preview
+	local function size(field)
+		return function(v)
+			if Locked() then return false end
+			S()[field] = v
+			AW.ApplyLayout()
+			RefreshLookPreview()
+		end
+	end
 	local A = UI.Stack(t, "look", 0, 0, 380, TAB_W, TAB_H)
 	A:Header("Size")
-	A:Slider("Button size", 40, 110, 1, function() return S().buttonSize end, function(v) if Locked() then return false end S().buttonSize = v; AW.ApplyLayout() end)
-	A:Slider("Minimum ring radius", 70, 200, 1, function() return S().radius end, function(v) if Locked() then return false end S().radius = v; AW.ApplyLayout() end)
-	A:Slider("Whole wheel scale", 0.6, 2, 0.05, function() return S().scale end, function(v) if Locked() then return false end S().scale = v; AW.ApplyLayout() end, "%.2f")
-	A:Slider("Text size", 0.7, 2.5, 0.1, function() return S().fontScale end, function(v) if Locked() then return false end S().fontScale = v; AW.ApplyLayout() end, "%.1f")
-	A:Slider("Centre controls size", 0.8, 2.5, 0.1, function() return S().hubScale end, function(v) if Locked() then return false end S().hubScale = v; AW.ApplyLayout() end, "%.1f")
+	A:Slider("Button size", 40, 110, 1, function() return S().buttonSize end, size("buttonSize"))
+	A:Slider("Minimum ring radius", 70, 200, 1, function() return S().radius end, size("radius"))
+	A:Slider("Whole wheel scale", 0.6, 2, 0.05, function() return S().scale end, size("scale"), "%.2f")
+	A:Slider("Text size", 0.7, 2.5, 0.1, function() return S().fontScale end, size("fontScale"), "%.1f")
+	A:Slider("Centre controls size", 0.8, 2.5, 0.1, function() return S().hubScale end, size("hubScale"), "%.1f")
 	local winSize = A:Slider("Settings window size", 0.8, 1.5, 0.05, function() return ActionWheelsDB.uiScale or 1 end,
 		function(v) ActionWheelsDB.uiScale = v; if frame then frame:SetScale(v) end end, "%.2f")
 	winSize.allowCombat = true -- only changes this window, so it stays adjustable in combat
-	A:Note("The ring grows by itself when the buttons need more room.", 11)
+	A:Note("Click a slider's bar to jump there, or use the - and + buttons to step. The ring grows by itself when the buttons need more room.", 11)
 
 	local B = UI.Stack(t, "look", 412, 0, 380, TAB_W, TAB_H)
 	B:Header("On the wheel")
@@ -568,6 +698,7 @@ local function BuildLookTab(t)
 		function() return S().showGcd ~= false end, function(v) if Locked() then return false end S().showGcd = v end)
 	B:Check("Play sounds (a soft tick between slots, a click on use)",
 		function() return S().sounds end, function(v) if Locked() then return false end S().sounds = v end)
+	BuildLookPreview(t, 412, B.cur + 6, 380, TAB_H - B.cur - 6)
 end
 
 ---------------------------------------------------------------------------
