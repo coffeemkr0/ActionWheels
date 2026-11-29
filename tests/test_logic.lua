@@ -1881,5 +1881,16 @@ for _, e in ipairs(UIp.rects) do if e.n == "icon picker" then pickBtn = true end
 eq(pickBtn, true, "the slot editor has a Pick... button beside the icon box")
 end
 
+-- key capture dialog: readable (opaque background with a border, real line break)
+do
+	AW.CaptureKey("slot 1", function() end)
+	local cap = _G.ActionWheelsKeyCapture
+	eq(cap.bg._tex, "Interface\\Buttons\\WHITE8X8", "the key capture dialog has a background texture with a valid path")
+	eq(cap.border ~= nil, true, "and a border")
+	eq(string.find(cap.help:GetText(), "\n", 1, true) ~= nil and not string.find(cap.help:GetText(), "\\n", 1, true), true, "its help text has a real line break, not a literal backslash-n")
+	eq(cap.title:GetText(), "Key for slot 1", "titled with the slot")
+	AW.CancelCapture()
+end
+
 print(total .. " checks, " .. fails .. " failed")
 if fails > 0 then error("tests failed") end

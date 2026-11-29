@@ -15,4 +15,12 @@ if missing:
     for name, files in sorted(missing.items()):
         print("undefined function AW.%s called from %s" % (name, ", ".join(sorted(files))))
     sys.exit(1)
+# a game path written with doubled backslashes ("Interface\\\\Buttons\\\\...") is a different, missing file: the texture or font silently fails
+bad = False
+for f, text in src.items():
+    for n, line in enumerate(text.split("\n"), 1):
+        if re.search(r'"(Interface|Fonts)\\\\\\\\', line):
+            print("%s:%d: doubled backslashes in a game path" % (f, n)); bad = True
+if bad:
+    sys.exit(1)
 print("all AW.* calls are defined")
