@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
+New in this release: keys for single slots and whole wheels, the global cooldown on spell slots, a redesigned settings window, and a few quality-of-life changes.
+
 - **Live wheel preview on the Look tab.** A scaled copy of your selected wheel (its icons, slot count, colours, centre hub, page arrows and a sample item count) that follows the Look sliders as you drag them. It uses the same formulas as the real wheel, so button size, ring radius, text size and centre size look right, and it shrinks to fit (and says so) when the real wheel would be bigger than the preview.
 - **Look preview fixes:** the hub's name and page number were drawn underneath the hub disc and looked washed out next to the bright arrows; they now draw on top. The sample item count shows on two opposite slots (not only the top one) so the ring looks balanced. The wheel's hub contents (name, page number, arrows, back button) are also a little more vertically centred, in the preview and on the real wheel.
 - **Sliders can be clicked.** Click anywhere on a slider's bar to jump to that value (snapped to the slider's step), or click and drag from anywhere on the bar. Each slider also has **-** and **+** buttons for precise single steps. Like all controls they are view-only in combat (except the window-size slider).

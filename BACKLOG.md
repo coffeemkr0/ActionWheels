@@ -4,8 +4,8 @@ Ideas and planned work for ActionWheels, in rough priority order. Done items mov
 
 | # | Item | Size | Status |
 |---|---|---|---|
-| 1 | Keybinds for individual buttons (slots) | Medium | Done, unreleased (see CHANGELOG) |
-| 2 | Keybinds for individual wheels | Small | Done, unreleased (see CHANGELOG) |
-| 3 | Show the global cooldown on buttons | Small | Done, unreleased (see CHANGELOG) |
+| 1 | Keybinds for individual buttons (slots) | Medium | Done in 1.1.0 |
+| 2 | Keybinds for individual wheels | Small | Done in 1.1.0 |
+| 3 | Show the global cooldown on buttons | Small | Done in 1.1.0 |
 
 Nothing else is planned right now. Add ideas here.

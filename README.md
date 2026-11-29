@@ -13,7 +13,7 @@
 | **What changed** | [Changelog](CHANGELOG.md) |
 | **Need help?** | [Troubleshooting](#troubleshooting) &middot; [Report a problem](https://github.com/coffeemkr0/ActionWheels/issues) |
 
-> **1.0.0, the first release.** Tested in the game on a Classic-era client. If something misbehaves, `/aw debug` and the [troubleshooting table](#troubleshooting) are the place to start, and an [issue](https://github.com/coffeemkr0/ActionWheels/issues) with what it prints helps a lot.
+> **New in 1.1.0:** keys for single slots and whole wheels, the global cooldown on spell slots, a redesigned settings window (you can open it in combat, view-only), a live wheel preview on the Look tab and clickable sliders. See the [changelog](CHANGELOG.md). If something misbehaves, `/aw debug` and the [troubleshooting table](#troubleshooting) are the place to start, and an [issue](https://github.com/coffeemkr0/ActionWheels/issues) with what it prints helps a lot.
 
 ## Install
 1. Download the latest **ActionWheels-x.y.z.zip** from the [latest release](https://github.com/coffeemkr0/ActionWheels/releases/latest) and unzip it. Copy the whole `ActionWheels` folder into `Interface/AddOns/` (the folder name must be exactly `ActionWheels`, with `ActionWheels.toc` directly inside it).
