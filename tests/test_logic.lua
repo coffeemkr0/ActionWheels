@@ -1707,7 +1707,7 @@ eq(AW.SlotFromCursor().pet, "attack", "drag the pet attack button")
 GetPetActionInfo = function() return "Growl", nil, false, nil, nil, nil, 2649 end
 GetSpellInfo = function(id) return id == 2649 and "Growl" or nil end
 eq(AW.SlotFromCursor().macrotext, "/cast Growl", "drag a pet ability")
--- mounts: the journal shape (mountID, index), the other way round, the displayed-index fallback, classic companions
+do -- mounts: the journal shape (mountID, index), the other way round, the displayed-index fallback, classic companions
 local savedGSI, savedMJ, savedGCI = GetSpellInfo, C_MountJournal, GetCompanionInfo
 GetSpellInfo = function(id) return id == 458 and "Brown Horse" or nil end
 C_MountJournal = { GetMountInfoByID = function(id) if id == 35 then return "Brown Horse", 458, 132261 end end,
@@ -1727,6 +1727,7 @@ GetCompanionInfo = function(kind, i) if kind == "MOUNT" and i == 2 then return 1
 GetCursorInfo = function() return "companion", 2, "MOUNT" end
 eq(AW.SlotFromCursor().spell, "Brown Horse", "classic companion mounts work")
 GetSpellInfo, C_MountJournal, GetCompanionInfo = savedGSI, savedMJ, savedGCI
+end
 GetCursorInfo = function() return nil end
 eq(AW.SlotFromCursor(), nil, "empty cursor")
 
@@ -1831,6 +1832,54 @@ AW.InitDB()
 eq(AW.P().wheels.main.slots, 12, "sanitize clamps slots")
 eq(AW.P().current, "main", "sanitize repairs current wheel")
 eq(AW.P().settings.openMode, "toggle", "sanitize fills settings")
+
+-- ===== icon picker =====
+do
+local UIp = AW.UI
+GetMacroIcons = function(t) t[1] = "INV_Misc_Note_01"; t[2] = "Spell_Nature_Heal"; t[3] = "Spell_Nature_Heal" end
+GetLooseMacroIcons = function(t) t[1] = "Ability_Hunter_Aspect" end
+GetMacroItemIcons = function(t) t[1] = "INV_Sword_01"; t[2] = "INV_Misc_Note_01" end
+UIp.ResetIconCache()
+eq(#UIp.IconList("spells"), 3, "spell icons: the two lists, without repeats")
+eq(#UIp.IconList("items"), 2, "item icons")
+eq(#UIp.IconList("all"), 4, "all icons, no repeats across the sets")
+eq(#UIp.FilterIcons("all", "nature"), 1, "search by name"); eq(#UIp.FilterIcons("all", "  NOTE "), 1, "search ignores case and spaces")
+eq(#UIp.FilterIcons("spells", ""), 3, "an empty search lists everything"); eq(#UIp.FilterIcons("all", "zzz"), 0, "no match")
+eq(UIp.IconTexture("INV_Sword_01"), "Interface\\Icons\\INV_Sword_01", "a name gets the icon folder"); eq(UIp.IconTexture(134400), 134400, "a number is used as is")
+eq(UIp.IconTexture("Interface\\AddOns\\X\\Y"), "Interface\\AddOns\\X\\Y", "a path is left alone")
+local pickedIcon
+UIp.OpenIconPicker(function(v) pickedIcon = v end)
+local pk = UIp.IconPicker()
+eq(pk:IsShown(), true, "the picker opens"); eq(pk.cells[1]:IsShown(), true, "icons are shown"); eq(pk.cells[4]:IsShown(), true, "all four"); eq(pk.cells[5]:IsShown(), false, "and no more")
+eq(string.find(pk.pageText:GetText(), "Page 1 of 1", 1, true) ~= nil, true, "the page counter")
+pk.cells[2]._OnClick(pk.cells[2])
+eq(pickedIcon, "Spell_Nature_Heal", "clicking an icon hands it back"); eq(pk:IsShown(), false, "and closes the picker")
+UIp.OpenIconPicker(function(v) pickedIcon = v end)
+pk.search:SetText("sword"); pk.search._OnTextChanged(pk.search)
+eq(pk.cells[1]:IsShown(), true, "searching narrows the page"); eq(pk.cells[2]:IsShown(), false, "to the matches")
+pk.setButtons.spells._OnClick(pk.setButtons.spells)
+eq(pk.cells[1]:IsShown(), false, "the Spells filter hides item icons")
+pk:Hide()
+-- many icons: paging, and number-only lists
+GetMacroIcons = function(t) for i = 1, 150 do t[i] = 130000 + i end end
+GetLooseMacroIcons, GetMacroItemIcons = nil, nil
+UIp.ResetIconCache()
+UIp.OpenIconPicker(function(v) pickedIcon = v end)
+eq(string.find(pk.pageText:GetText(), "Page 1 of 3", 1, true) ~= nil, true, "150 icons make 3 pages of 63")
+pk.next._OnClick(pk.next); eq(pk.page, 2, "next page"); eq(pk.cells[1].value, 130064, "the second page starts after the first")
+pk.page = 3; pk.next._OnClick(pk.next); eq(pk.page, 3, "no paging past the last page")
+pk._OnMouseWheel(pk, -1); eq(pk.page, 3, "nor with the mouse wheel"); pk._OnMouseWheel(pk, 1); eq(pk.page, 2, "the wheel goes back a page")
+pk.search:SetText("130149"); pk.search._OnTextChanged(pk.search); eq(#pk.list, 1, "numbers can be searched by digits")
+pk:Hide()
+GetMacroIcons, GetLooseMacroIcons, GetMacroItemIcons, GetLooseMacroItemIcons = nil, nil, nil, nil
+UIp.ResetIconCache()
+UIp.OpenIconPicker(function() end)
+eq(#UIp.IconList("all"), 0, "no icon API: an empty list, no error"); eq(pk.cells[1]:IsShown(), false, "nothing to show")
+pk:Hide(); UIp.ResetIconCache()
+local pickBtn
+for _, e in ipairs(UIp.rects) do if e.n == "icon picker" then pickBtn = true end end
+eq(pickBtn, true, "the slot editor has a Pick... button beside the icon box")
+end
 
 print(total .. " checks, " .. fails .. " failed")
 if fails > 0 then error("tests failed") end

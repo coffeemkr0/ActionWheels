@@ -385,7 +385,19 @@ local function BuildWheelsTab(t)
 	R:Space(4)
 	frame.labelBox = R:Edit("Label (optional)")
 	frame.labelBox:SetMaxLetters(24)
-	frame.iconBox = R:Edit("Icon (optional)")
+	R:Caption("Icon (optional)")
+	R:Cols(24, {
+		{ name = "icon box", build = function(parent, w)
+			frame.iconBox = UI.Edit(parent, w, 24)
+			return frame.iconBox
+		end },
+		{ name = "icon picker", w = 56, build = function(parent, w)
+			return UI.Button(parent, "Pick...", w, 24, function()
+				if Locked() then return end
+				UI.OpenIconPicker(function(v) frame.iconBox:SetText(tostring(v)) end)
+			end)
+		end },
+	})
 	local colorOptions = { { "none", "None" } }
 	for _, nm in ipairs(AW.COLOR_ORDER) do colorOptions[#colorOptions + 1] = { nm, string.upper(string.sub(nm, 1, 1)) .. string.sub(nm, 2) } end
 	R:Cycle("Border colour", colorOptions,
