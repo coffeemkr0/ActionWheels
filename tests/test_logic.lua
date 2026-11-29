@@ -1707,6 +1707,26 @@ eq(AW.SlotFromCursor().pet, "attack", "drag the pet attack button")
 GetPetActionInfo = function() return "Growl", nil, false, nil, nil, nil, 2649 end
 GetSpellInfo = function(id) return id == 2649 and "Growl" or nil end
 eq(AW.SlotFromCursor().macrotext, "/cast Growl", "drag a pet ability")
+-- mounts: the journal shape (mountID, index), the other way round, the displayed-index fallback, classic companions
+local savedGSI, savedMJ, savedGCI = GetSpellInfo, C_MountJournal, GetCompanionInfo
+GetSpellInfo = function(id) return id == 458 and "Brown Horse" or nil end
+C_MountJournal = { GetMountInfoByID = function(id) if id == 35 then return "Brown Horse", 458, 132261 end end,
+	GetDisplayedMountInfo = function(i) if i == 7 then return "Brown Horse", 458, 132261 end end }
+GetCursorInfo = function() return "mount", 35, 12 end
+local mt = AW.SlotFromCursor()
+eq(mt.type, "spell", "a mount becomes a spell slot"); eq(mt.spell, "Brown Horse", "cast by the summoning spell's name"); eq(mt.icon, 132261, "with the journal icon")
+GetCursorInfo = function() return "mount", 99, 35 end
+eq(AW.SlotFromCursor().spell, "Brown Horse", "mountID in the other position still works")
+GetCursorInfo = function() return "mount", 99, 7 end
+eq(AW.SlotFromCursor().spell, "Brown Horse", "journal index fallback")
+GetCursorInfo = function() return "mount", 99, 98 end
+local nomount, why = AW.SlotFromCursor()
+eq(nomount, nil, "an unknown mount is refused"); eq(string.find(why, "mount 99 98", 1, true) ~= nil, true, "and the message says what the game gave")
+C_MountJournal = nil
+GetCompanionInfo = function(kind, i) if kind == "MOUNT" and i == 2 then return 1, "Brown Horse", 458, 132261 end end
+GetCursorInfo = function() return "companion", 2, "MOUNT" end
+eq(AW.SlotFromCursor().spell, "Brown Horse", "classic companion mounts work")
+GetSpellInfo, C_MountJournal, GetCompanionInfo = savedGSI, savedMJ, savedGCI
 GetCursorInfo = function() return nil end
 eq(AW.SlotFromCursor(), nil, "empty cursor")
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **You can drag a mount from the mount journal onto a slot.** It becomes a spell slot that summons the mount, with the journal's icon. Companion-style mounts (older clients) work too. If the game hands over something unexpected, the chat message now says exactly what it gave, so it can be fixed.
 - **New icons:** a proper icon in the AddOn list (no more red question mark) and a new minimap button icon (an orange wheel of action slots with a lightning bolt), different from ReactWheel's.
 - **A debug log that records by itself.** For problems that happen in the middle of combat, when typing `/aw debug` isn't possible. It keeps the last 600 lines in your saved data (so it survives `/reload` and logging out) and records state changes only: the cooldown strip's tracked list, each cooldown starting (with the numbers the game reported, and the global cooldown at that moment) and ending (and whether it was announced as ready or ignored), held or flickering cooldowns, icons changing spell, your casts, and combat starting and ending. Open it with `/aw log` (or Settings > Troubleshooting > *Open the log*), press **Select all**, then Ctrl+C to copy. `/aw log clear`, `/aw log off|on`, `/aw log print <n>` are also there. On by default.
 - **Fix (in my previous cooldown-strip fix):** refreshing the strip's spell list (which happens on any settings change and after combat) forgot when each running cooldown started, so a genuine "ready" could be ignored as "too short". Running cooldowns now survive a refresh.

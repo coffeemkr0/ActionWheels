@@ -326,6 +326,33 @@ end
 
 AW.SpellName = spellName
 
+-- A mount (or companion) on the cursor: name, spellID and icon of what to cast. The game reports it
+-- differently by version, so try each way until one of them knows the mount.
+local function mountInfo(kind, a, b)
+	if kind == "companion" then
+		if GetCompanionInfo and type(a) == "number" and type(b) == "string" then
+			local _, name, spellId, icon = GetCompanionInfo(b, a)
+			if name then return name, spellId, icon end
+		end
+		return nil
+	end
+	local MJ = C_MountJournal
+	if not MJ then return nil end
+	-- "mount", mountID, journalIndex (the numbers can also arrive the other way round)
+	for _, id in ipairs({ a, b }) do
+		if type(id) == "number" and MJ.GetMountInfoByID then
+			local name, spellId, icon = MJ.GetMountInfoByID(id)
+			if name then return name, spellId, icon end
+		end
+	end
+	for _, idx in ipairs({ b, a }) do
+		if type(idx) == "number" and MJ.GetDisplayedMountInfo then
+			local name, spellId, icon = MJ.GetDisplayedMountInfo(idx)
+			if name then return name, spellId, icon end
+		end
+	end
+end
+
 -- What is on the mouse cursor, as a slot: returns slot, or nil and a reason.
 function AW.SlotFromCursor()
 	if not GetCursorInfo then return nil, "nothing on the cursor" end
@@ -341,6 +368,11 @@ function AW.SlotFromCursor()
 		if not name and type(b) == "string" then name = string.match(b, "%[(.-)%]") end
 		if not name then return nil, "couldn't read that item (try again in a moment)" end
 		return { type = "item", item = name, itemID = (type(a) == "number") and a or nil }
+	elseif kind == "mount" or kind == "companion" then
+		local name, spellId, icon = mountInfo(kind, a, b)
+		if not name then return nil, "couldn't read that mount (the game gave: " .. tostring(kind) .. " " .. tostring(a) .. " " .. tostring(b) .. ")" end
+		-- cast by the summoning spell's name (usually the mount's own name), showing the journal icon
+		return { type = "spell", spell = spellName(spellId) or name, icon = icon }
 	elseif kind == "macro" then
 		local name, icon, body = GetMacroInfo(a)
 		if not body then return nil, "couldn't read that macro" end
@@ -353,7 +385,7 @@ function AW.SlotFromCursor()
 		if sname then return { type = "macro", macrotext = "/cast " .. sname, label = sname } end
 		return nil, "couldn't read that pet action"
 	end
-	return nil, "drag a spell, item or macro onto a slot"
+	return nil, "drag a spell, item, macro or mount onto a slot (the game gave: " .. tostring(kind) .. ")"
 end
 
 -- Macro-conditional text that decides when a wheel opens first, e.g. [mounted] or [stance:1,combat].
