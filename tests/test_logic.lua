@@ -830,10 +830,17 @@ eq(AW.TrackerVisible(auto, false, 100), false, "automatic ones hide while ready"
 eq(AW.TrackerVisible(auto, true, 100), true, "and show while cooling down")
 eq(AW.TrackerVisible(auto, false, 103), true, "and stay visible for a few seconds once ready")
 eq(AW.TrackerVisible(auto, false, 120), false, "then disappear")
-eq(AW.TrackerTransition(auto, true), false, "starting a cooldown is not 'ready'")
-eq(AW.TrackerTransition(auto, true), false, "still running")
-eq(AW.TrackerTransition(auto, false), true, "finishing is 'ready' exactly once")
-eq(AW.TrackerTransition(auto, false), false, "and not again")
+eq(AW.TrackerTransition(auto, true, 100), false, "starting a cooldown is not 'ready'")
+eq(AW.TrackerTransition(auto, true, 150), false, "still running")
+eq(AW.TrackerTransition(auto, false, 200), true, "finishing is 'ready' exactly once")
+eq(AW.TrackerTransition(auto, false, 201), false, "and not again")
+-- a blip shorter than 2 seconds (the global cooldown, a flicker) is never announced
+local blip = { name = "B", manual = true }
+AW.TrackerTransition(blip, true, 300)
+eq(AW.TrackerTransition(blip, false, 301.5), false, "a 1.5 second 'cooldown' is not announced as ready")
+local real = { name = "R", manual = true }
+AW.TrackerTransition(real, true, 300)
+eq(AW.TrackerTransition(real, false, 302), true, "a 2 second cooldown is")
 -- the strip builds and updates; flashes on ready
 GetSpellBaseCooldown = function(id) return ({ [1] = 180000, [2] = 10000, [3] = 45000 })[id] or 0, 1500 end
 AW.TrackerRefresh()
@@ -1537,6 +1544,56 @@ AW.ItemNeedsTarget(0) -- (the cache is per id)
 eq(AW.SecureAttributes({ type = "item", item = "Bandage Two", itemID = 777 }, nil, "never").macrotext, "/use Bandage Two", "the classic global ItemHasRange is understood too")
 ItemHasRange = nil
 eq(AW.ItemNeedsTarget(nil), false, "no item, no target needed")
+
+-- ===== false "ready" alerts on the cooldown strip =====
+-- 1. the global cooldown reported slightly over 1.5 s is still the global cooldown
+local savedCd2 = GetSpellCooldown
+GetSpellCooldown = function(x) if x == 61304 then return 100, 1.5004, 1 end return 100, 1.5004, 1 end
+eq(AW.SlotState({ type = "spell", spell = "Aimed Shot" }).cdStart, nil, "a 1.5004 s global cooldown is not a real cooldown")
+GetSpellCooldown = function(x) if x == 61304 then return 100, 2.2, 1 end return 100.03, 2.2, 1 end
+eq(AW.SlotState({ type = "spell", spell = "Aimed Shot" }).cdStart, nil, "a slow global cooldown is recognised by matching the running one")
+GetSpellCooldown = function(x) if x == 61304 then return 100, 2.2, 1 end return 90, 2.2, 1 end
+eq(AW.SlotState({ type = "spell", spell = "Aimed Shot" }).cdStart, 90, "but a real 2.2 s cooldown that started at another time is kept")
+GetSpellCooldown = function(x) if x == 61304 then return 100, 1.5, 1 end return 100, 8, 1 end
+eq(AW.SlotState({ type = "spell", spell = "Aimed Shot" }).cdDur, 8, "a long cooldown starting with the GCD is kept")
+-- 2. an icon handed to another spell does not inherit the old spell's cooldown or its 'done' signal
+AW.Slash("reset")
+AW.P().wheels.main.items[1] = { type = "spell", spell = "Spell A", track = true }
+AW.P().wheels.main.items[2] = { type = "spell", spell = "Spell B", track = true }
+AW.TrackerRefresh()
+local cdNow = { ["Spell A"] = { 100, 60 } }
+GetSpellCooldown = function(x) local c = cdNow[x]; if c then return c[1], c[2], 1 end return 0, 0, 0 end
+local trk = AW.ConfigFrame
+AW.TrackerUpdate()
+local ic1 = _G.ActionWheelsTrackerIcon1
+eq(ic1.cdOwner, "Spell A", "icon 1 shows Spell A's cooldown")
+-- Spell A is removed from the strip: icon 1 now belongs to Spell B
+AW.P().wheels.main.items[1] = nil
+AW.TrackerRefresh()
+AW.TrackerUpdate()
+eq(ic1.cdOwner, false, "the old cooldown is dropped when the icon changes hands")
+ic1.flashT = false
+ic1.cd._OnCooldownDone()
+eq(ic1.flashT, false, "the old spell's 'done' signal does not make Spell B look ready")
+-- 3. a cooldown that vanishes for a moment is not announced as ready
+AW.P().wheels.main.items[1] = { type = "spell", spell = "Spell A", track = true }
+AW.TrackerRefresh()
+cdNow = { ["Spell A"] = { GetTime(), 120 } }
+AW.TrackerUpdate()
+local entryA
+for _, e in ipairs(AW.trackerList) do if e.name == "Spell A" then entryA = e end end
+eq(entryA.wasRunning, true, "Spell A is running")
+entryA.runStart = GetTime() - 30 -- it has been cooling down for a while
+cdNow = {} -- the game briefly reports no cooldown
+local flashBefore = _G.ActionWheelsTrackerIcon1.flashT
+AW.TrackerUpdate()
+eq(entryA.wasRunning, true, "one empty update does not end the cooldown (the expiry is far away)")
+AW.TrackerUpdate(); AW.TrackerUpdate()
+eq(entryA.wasRunning, true, "nor do three")
+AW.TrackerUpdate()
+eq(entryA.wasRunning, false, "but a cooldown that stays gone is accepted (it was reset)")
+GetSpellCooldown = savedCd2
+AW.Slash("reset")
 
 -- the refresh loop runs on shown pages without errors
 AW.Slash("reset")

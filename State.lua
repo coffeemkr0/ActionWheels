@@ -3,7 +3,12 @@
 ActionWheels = ActionWheels or {}
 local AW = ActionWheels
 
-AW.GCD = 1.5 -- cooldowns this short are the global cooldown; not drawn
+-- Cooldowns this short are the global cooldown and are not drawn. 1.5 s is the longest GCD, but the game
+-- can report it a little over (rounding, latency): 1.5001 would otherwise look like a real cooldown and
+-- every spell would seem to "cool down" after each cast. A cooldown that is exactly the running GCD
+-- (same start and length) is also dropped, which covers slower or odd global cooldowns.
+AW.GCD = 1.6
+local GCD_MATCH = 0.1
 
 -- In combat the client hands addons "secret" values (cooldown times and the like). They can be
 -- passed to widgets but never compared, branched on or used in arithmetic, or the addon errors.
@@ -473,6 +478,11 @@ function AW.SlotState(slot)
 			if onGCD ~= nil and not secret(onGCD) and onGCD then st.cdStart, st.cdDur, st.cdSecret = nil, nil, nil end
 		elseif st.cdDur and st.cdDur <= AW.GCD then
 			st.cdStart, st.cdDur = nil, nil
+		elseif st.cdDur and st.cdStart and st.cdDur < 3 then
+			local g = AW.GcdState() -- is this "cooldown" really the global cooldown?
+			if g.start and math.abs(st.cdStart - g.start) < GCD_MATCH and math.abs(st.cdDur - g.dur) < GCD_MATCH then
+				st.cdStart, st.cdDur = nil, nil
+			end
 		end
 	end
 	return st

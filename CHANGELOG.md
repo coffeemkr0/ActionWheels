@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Fix: the cooldown strip sometimes announced a spell as ready that was never on cooldown.** Two causes. (1) The game can report the global cooldown a little over 1.5 seconds; that looked like a real cooldown on every spell after each cast, which then "finished" and flashed ready. The global cooldown is now recognised properly (slack for rounding, and a match against the running global cooldown), and a "cooldown" shorter than 2 seconds is never announced as ready. (2) When the tracked list changed, an icon could be handed to another spell while the old spell's cooldown was still finishing, and that finish signal made the new spell look ready; each swirl is now tied to the spell that owns it. A cooldown that vanishes for a moment while it should still have a long way to run is also held for a second before it is believed. `/aw debug` prints one line for every cooldown the strip sees finish, saying whether it was announced or ignored.
 - **Fix: bandages (and other items that need a target) always landed on you.** A slot that uses such an item now uses it on your current target when that is a living friendly unit, such as your pet, the way a click from your bags does; with no friendly target it behaves as before.
 
 ## 1.1.0

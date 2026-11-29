@@ -10,6 +10,8 @@ local AW = ActionWheels
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local READY_SHOW = 6 -- seconds an automatically tracked icon stays visible after it is ready
+local MIN_COOLDOWN = 2.0 -- a "cooldown" shorter than this is not announced as ready (global cooldowns, blips)
+local HOLD_TICKS = 3     -- how many updates (0.2 s each) a vanished cooldown must stay gone before we believe it
 local frame
 local icons = {}
 AW.trackerList = {}
@@ -78,11 +80,25 @@ function AW.TrackerVisible(entry, running, now)
 	return entry.lastRunning ~= nil and (now - entry.lastRunning) < READY_SHOW
 end
 
--- Tracks running -> not running. Returns true exactly once when the cooldown has just finished.
-function AW.TrackerTransition(entry, running)
+-- Tracks running -> not running. Returns true exactly once when a cooldown has just finished, and only if
+-- it had been running for at least MIN_COOLDOWN seconds: anything shorter is the global cooldown or a
+-- flicker in what the game reports, not a spell becoming ready.
+function AW.TrackerTransition(entry, running, now)
+	now = now or GetTime()
 	local was = entry.wasRunning
+	if running and was ~= true then entry.runStart = now end
 	entry.wasRunning = running
-	return was == true and running == false
+	if was == true and running == false then
+		local lasted = entry.runStart and (now - entry.runStart) or 0
+		entry.runStart = nil
+		entry.lastRunLength = lasted
+		if AW.debug then
+			AW.Print(string.format("cooldown strip: %s was on cooldown for %.1f s -> %s", tostring(entry.name), lasted,
+				lasted >= MIN_COOLDOWN and "ready" or "ignored (too short to be a real cooldown)"))
+		end
+		return lasted >= MIN_COOLDOWN
+	end
+	return false
 end
 
 ---------------------------------------------------------------------------
@@ -150,8 +166,14 @@ local function BuildIcon(i)
 		GameTooltip:Show()
 	end)
 	ic:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	ic.entry = false
+	ic.cdOwner = false -- the spell whose cooldown this swirl is showing
 	ic.cd:SetScript("OnCooldownDone", function()
-		if ic.entry and AW.TrackerTransition(ic.entry, false) then AW.TrackerReady(ic) end
+		-- only the spell that actually owns this swirl: an icon handed to another spell must not
+		-- announce that spell as ready because the previous spell's cooldown finished
+		if ic.entry and ic.cdOwner and ic.cdOwner == ic.entry.name and AW.TrackerTransition(ic.entry, false) then
+			AW.TrackerReady(ic)
+		end
 	end)
 	icons[i] = ic
 	return ic
@@ -197,6 +219,12 @@ function AW.TrackerUpdate()
 	frame:SetHeight(size)
 	for i, e in ipairs(AW.trackerList) do
 		local ic = icons[i] or BuildIcon(i)
+		if ic.entry and ic.entry.name ~= e.name then
+			-- this icon now belongs to a different spell: drop the old one's swirl and flash
+			ic.cd:SetCooldown(0, 0)
+			ic.cdStart, ic.cdDur, ic.cdOwner, ic.flashT, ic.texNow = false, false, false, false, false
+			ic.flash:Hide()
+		end
 		ic.entry = e
 		local spec = { type = "spell", spell = e.name }
 		local st = AW.SlotState(spec)
@@ -208,22 +236,35 @@ function AW.TrackerUpdate()
 				pcall(ic.cd.SetCooldown, ic.cd, st.cdStart, st.cdDur)
 			end
 			ic.cdStart = false
+			ic.cdOwner = e.name
 			running = ic.cd:IsShown() and true or false
 		elseif st.cdStart and st.cdDur and st.cdDur > 0 then
 			if ic.cdStart ~= st.cdStart or ic.cdDur ~= st.cdDur then
 				ic.cd:SetCooldown(st.cdStart, st.cdDur)
 				ic.cdStart, ic.cdDur = st.cdStart, st.cdDur
 			end
+			ic.cdOwner = e.name
+			e.expiry = st.cdStart + st.cdDur
+			e.missTicks = 0
 			running = true
 			-- remember how long this spell's cooldown really is (for spells the game won't report)
 			if cfg.learned and st.cdDur >= 10 and (cfg.learned[e.name] or 0) < st.cdDur then
 				cfg.learned[e.name] = st.cdDur
 			end
 		else
-			if ic.cdStart then ic.cd:SetCooldown(0, 0); ic.cdStart = false end
-			running = false
+			-- The game says "no cooldown". If we know this cooldown should still have a long way to run,
+			-- don't believe a single update (the game can briefly report nothing): hold the old state
+			-- for a few updates. A cooldown that really was reset stays gone and is accepted then.
+			if e.wasRunning and e.expiry and now < e.expiry - 1.5 and (e.missTicks or 0) < HOLD_TICKS then
+				e.missTicks = (e.missTicks or 0) + 1
+				running = true
+			else
+				if ic.cdStart then ic.cd:SetCooldown(0, 0); ic.cdStart = false end
+				e.expiry = nil
+				running = false
+			end
 		end
-		if AW.TrackerTransition(e, running) then AW.TrackerReady(ic) end
+		if AW.TrackerTransition(e, running, now) then AW.TrackerReady(ic) end
 		if AW.TrackerVisible(e, running, now) then
 			shown = shown + 1
 			ic:SetWidth(size)
