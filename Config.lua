@@ -39,6 +39,7 @@ local KINDS = {
 }
 
 local RING_R, RING_BTN = 118, 50
+local RING_TOP = 68 -- top of the preview area inside the centre pane
 local ringButtons = {}
 local RefreshWheels
 
@@ -64,7 +65,12 @@ local function LoadForm()
 	frame.iconBox:SetText(slot and slot.icon and tostring(slot.icon) or "")
 	for i, k in ipairs(KINDS) do
 		frame.kindButtons[i]:SetSelected(k[1] == formKind)
-		if k[1] == formKind then frame.hint:SetText(k[3]) end
+		if k[1] == formKind then
+			frame.hint:SetText(k[3])
+			local reserved = UI.EstimateLines(string.rep("x", 112), 11, 216)
+			local needed = UI.EstimateLines(k[3], 11, 216)
+			frame.rightStack:ShiftFrom("afterHint", -(reserved - needed) * 14) -- close the gap under a short hint
+		end
 	end
 end
 
@@ -83,12 +89,14 @@ RefreshWheels = function()
 			row:Hide()
 		end
 	end
+	-- the sections below the list follow the number of wheels (the list has room for 8)
+	frame.leftStack:ShiftFrom("below", -(AW.MAXWHEELS - #p.order) * 25) -- one row = 22 + 3
 	-- this wheel
 	frame.wheelName:SetText(def.name)
 	frame.autoBox:SetText(def.auto or "")
 	frame.slotCount:SetText(def.slots .. " slots")
 	frame.hubName:SetText(def.name)
-	frame.hubSub:SetText("slot " .. sel .. " selected")
+	frame.hubSub:SetText(AW.DescribeSlot(def.items[sel]))
 	-- the ring preview
 	local n = def.slots
 	local step = 2 * math.pi / n
@@ -103,7 +111,7 @@ RefreshWheels = function()
 			if icon then b.icon:SetTexture(icon); b.icon:Show(); b.plus:SetText("")
 			else b.icon:Hide(); b.plus:SetText("+") end
 			local cr, cg, cb = AW.SlotColor(slot)
-			if i == sel then b.border:SetVertexColor(0.3, 1, 0.45, 1)
+			if i == sel then b.border:SetVertexColor(UI.c.accent[1], UI.c.accent[2], UI.c.accent[3], 1)
 			elseif cr then b.border:SetVertexColor(cr, cg, cb, 1)
 			else b.border:SetVertexColor(UI.c.line[1], UI.c.line[2], UI.c.line[3], 1) end
 			b.selectedMark = (i == sel)
@@ -158,11 +166,18 @@ local function BuildRing(t)
 	frame.ring = CreateFrame("Frame", nil, t)
 	frame.ring:SetWidth(10)
 	frame.ring:SetHeight(10)
-	frame.ring:SetPoint("TOPLEFT", t, "TOPLEFT", 163, -(62 + 165))
-	-- the hub in the middle of the preview
-	frame.hubName = UI.Text(t, "", 15, UI.c.gold, 120, "CENTER")
+	frame.ring:SetPoint("TOPLEFT", t, "TOPLEFT", 163, -(RING_TOP + 165))
+	-- a faint disc behind the slots, as a guide to the wheel shape
+	frame.guide = t:CreateTexture(nil, "BACKGROUND")
+	frame.guide:SetTexture("Interface\\AddOns\\ActionWheels\\Textures\\Circle")
+	frame.guide:SetWidth(2 * RING_R + 14)
+	frame.guide:SetHeight(2 * RING_R + 14)
+	frame.guide:SetPoint("CENTER", frame.ring, "CENTER", 0, 0)
+	frame.guide:SetVertexColor(0.15, 0.16, 0.22, 0.55)
+	-- the hub in the middle of the preview: the wheel's name, and what the selected slot is
+	frame.hubName = UI.Text(t, "", 16, UI.c.gold, 130, "CENTER")
 	frame.hubName:SetPoint("CENTER", frame.ring, "CENTER", 0, 8)
-	frame.hubSub = UI.Text(t, "", 11, UI.c.muted, 120, "CENTER")
+	frame.hubSub = UI.Text(t, "", 11, UI.c.muted, 130, "CENTER")
 	frame.hubSub:SetPoint("CENTER", frame.ring, "CENTER", 0, -10)
 	for i = 1, AW.MAXSLOTS do
 		local b = CreateFrame("Button", nil, t)
@@ -223,9 +238,11 @@ local function BuildWheelsTab(t)
 			AW.ApplyLayout()
 			sel = 1
 			RefreshWheels()
-		end, 24)
+		end, 22)
 	end
-	L.gap = 6
+	L.gap = 8
+	L:Mark("below") -- everything from here on moves up when there are fewer than 8 wheels
+	frame.leftStack = L
 	local del
 	local row = L:Buttons({
 		{ "New", function()
@@ -258,7 +275,7 @@ local function BuildWheelsTab(t)
 			local ok, err = AW.DeleteWheel(p, p.current)
 			if not ok then AW.Print(err) return end
 			AW.ApplyLayout(); sel = 1; RefreshWheels()
-		end },
+		end, nil, "danger" },
 	}, 24)
 	del = row[3]
 	del.armed = false
@@ -333,16 +350,16 @@ local function BuildWheelsTab(t)
 		end, 40 },
 	}, 24)
 	frame.slotCount = sc[2]
-	UI.Record("wheels-centre", "ring area", 10, 62, 316, 330, 336, TAB_H)
+	UI.Record("wheels-centre", "ring area", 10, RING_TOP, 316, 330, 336, TAB_H)
 	BuildRing(centre)
 	local hint = UI.Text(centre, "Click a slot to edit it, or drop a spell, item or macro on it. Right-click a slice on the real wheel for a quick menu.", 11, C.muted, 316, "LEFT")
-	hint:SetPoint("TOPLEFT", centre, "TOPLEFT", 10, -400)
-	UI.Record("wheels-centre", "preview hint", 10, 400, 316, 42, 336, TAB_H)
+	hint:SetPoint("TOPLEFT", centre, "TOPLEFT", 10, -(RING_TOP + 340))
+	UI.Record("wheels-centre", "preview hint", 10, RING_TOP + 340, 316, 42, 336, TAB_H)
 
 	-- right: the slot
 	local R = UI.Stack(right, "wheels-right", 10, 10, 216, 236, TAB_H)
-	frame.slotTitle = R:Header("Slot 1")
-	if frame.slotTitle.SetWordWrap then frame.slotTitle:SetWordWrap(false) end
+	frame.rightStack = R
+	frame.slotTitle = R:Title("Slot 1")
 	local specs = {}
 	for i, k in ipairs(KINDS) do
 		specs[i] = { k[2], function() formKind = k[1]; LoadForm() end }
@@ -350,8 +367,12 @@ local function BuildWheelsTab(t)
 	frame.kindButtons = R:Buttons(specs, 24)
 	frame.valueBox = R:Edit("Value")
 	frame.valueBox:SetMaxLetters(255)
-	frame.hint = R:Note(string.rep("x", 112), 11)
+	R.gap = 4
+	frame.hint = R:Note(string.rep("x", 112), 11) -- room for 4 lines; the controls below move up for shorter hints
 	frame.hint:SetText("")
+	R.gap = 8
+	R:Mark("afterHint")
+	R:Space(4)
 	frame.labelBox = R:Edit("Label (optional)")
 	frame.labelBox:SetMaxLetters(24)
 	frame.iconBox = R:Edit("Icon (optional)")
@@ -382,15 +403,24 @@ local function BuildWheelsTab(t)
 			sl.track = v and true or nil
 			AW.TrackerRefresh()
 		end)
+	frame.slotKeyBtn = R:Button("Set key", function(_, mb)
+		if Locked() then return end
+		local _, id, def = Cur()
+		if not def.items[sel] then AW.Print("Put something in the slot first, then give it a key.") return end
+		if mb == "RightButton" then AW.AssignKey(id, sel, "") return end
+		AW.CaptureKey("slot " .. sel, function(k) AW.AssignKey(id, sel, k) end)
+	end, 24)
+	R:Space(6)
+	-- the actions: Save is the main one (filled), Clear is destructive (red)
 	R:Buttons({
-		{ "Save slot", SaveForm },
+		{ "Save slot", SaveForm, nil, "primary" },
 		{ "Clear slot", function()
 			if Locked() then return end
 			local _, _, def = Cur()
 			def.items[sel] = nil
 			frame.status:SetText("")
 			AW.ApplyLayout(); RefreshWheels()
-		end },
+		end, nil, "danger" },
 	}, 26)
 	R:Buttons({
 		{ "Swap <", function()
@@ -405,14 +435,7 @@ local function BuildWheelsTab(t)
 			local other = sel % def.slots + 1
 			if AW.SwapSlots(AW.P(), id, sel, other) then sel = other; AW.ApplyLayout(); RefreshWheels() end
 		end },
-	}, 26)
-	frame.slotKeyBtn = R:Button("Set key", function(_, mb)
-		if Locked() then return end
-		local _, id, def = Cur()
-		if not def.items[sel] then AW.Print("Put something in the slot first, then give it a key.") return end
-		if mb == "RightButton" then AW.AssignKey(id, sel, "") return end
-		AW.CaptureKey("slot " .. sel, function(k) AW.AssignKey(id, sel, k) end)
-	end, 26)
+	}, 24)
 	frame.status = R:Note("Saved.", 11)
 	frame.status:SetText("")
 end
@@ -503,7 +526,7 @@ local function BuildSettingsTab(t)
 		AW.ApplyLayout()
 		sel = 1
 		RefreshWheels()
-	end, 26)
+	end, 26, "danger")
 	reset.armed = false
 	B:Note("Wheels are edited in the Wheels tab. The key to open the wheel is set under Esc > Key Bindings > AddOns > ActionWheels.", 11)
 end
@@ -609,7 +632,7 @@ local function BuildShareTab(t)
 			sel = 1
 			RefreshWheels()
 			status("|cff60ff60Imported " .. #ids .. " wheel(s)." .. (#ids < #result.wheels and " (Wheel limit reached.)" or "") .. "|r")
-		end, 180 },
+		end, 180, "primary" },
 	}, 26)
 	frame.shareStatus = A:Note(string.rep("x", 400), 12)
 	frame.shareStatus:SetText("")
@@ -645,14 +668,14 @@ local function Build()
 	frame.border = AW.SquareBorder(frame, "BORDER", 1)
 	frame.border:SetVertexColor(UI.c.line[1], UI.c.line[2], UI.c.line[3], 1)
 
-	local title = UI.Text(frame, "ActionWheels", 18, UI.c.gold, 200, "LEFT")
-	title:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -12)
-	UI.Record("window", "title", 16, 12, 200, 22, WIN_W, WIN_H)
+	local title = UI.Text(frame, "ActionWheels", 18, UI.c.text, nil, "LEFT")
+	title:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -11)
+	UI.Record("window", "title", 16, 11, 130, 22, WIN_W, WIN_H)
 	local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 	local ver = meta and meta("ActionWheels", "Version")
-	local verText = UI.Text(frame, type(ver) == "string" and ("v" .. ver) or "", 11, UI.c.muted, 80, "LEFT")
-	verText:SetPoint("TOPLEFT", frame, "TOPLEFT", 226, -19)
-	UI.Record("window", "version", 226, 19, 80, 14, WIN_W, WIN_H)
+	local verText = UI.Text(frame, type(ver) == "string" and ("v" .. ver) or "", 11, UI.c.muted, nil, "LEFT")
+	verText:SetPoint("LEFT", title, "RIGHT", 8, -2) -- right after the title, whatever its width
+	UI.Record("window", "version", 16 + 130 + 8, 17, 60, 14, WIN_W, WIN_H)
 	local close = UI.Button(frame, "x", 28, 24, function() frame:Hide() end)
 	close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -10)
 	UI.Record("window", "close", WIN_W - 12 - 28, 10, 28, 24, WIN_W, WIN_H)
@@ -662,7 +685,7 @@ local function Build()
 	local names = { "Wheels", "Settings", "Look", "Tracker", "Share" }
 	local builders = { BuildWheelsTab, BuildSettingsTab, BuildLookTab, BuildTrackerTab, BuildShareTab }
 	for i, n in ipairs(names) do
-		local b = UI.Button(frame, n, 104, 28, function() SelectTab(i) end)
+		local b = UI.Tab(frame, n, 104, 28, function() SelectTab(i) end)
 		b:SetPoint("TOPLEFT", frame, "TOPLEFT", 14 + (i - 1) * 108, -40)
 		UI.Record("window", "tab " .. n, 14 + (i - 1) * 108, 40, 104, 28, WIN_W, WIN_H)
 		tabButtons[i] = b

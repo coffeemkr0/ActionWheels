@@ -18,9 +18,10 @@ UI.c = {
 	field = { 0.03, 0.03, 0.06, 1 },
 	line = { 0.26, 0.28, 0.35, 1 },
 	text = { 0.92, 0.92, 0.95 },
-	muted = { 0.62, 0.64, 0.70 },
+	muted = { 0.70, 0.72, 0.78 },
+	head = { 0.80, 0.82, 0.90 },
 	accent = { 0.28, 0.56, 1 },
-	gold = { 1, 0.82, 0.1 },
+	gold = { 1, 0.82, 0.1 }, -- used sparingly: the wheel's name in the preview
 	danger = { 1, 0.4, 0.4 },
 	good = { 0.35, 1, 0.5 },
 }
@@ -94,24 +95,32 @@ function UI.Panel(parent, w, h, color)
 	return f
 end
 
+-- Button styles: nil (plain outline), "primary" (filled accent: the main action), "danger" (red tint:
+-- deletes / clears). A selected button (tabs, the chosen wheel or slot type) is accent-filled too.
 local function styleButton(b)
-	local bgc, bc
+	local bgc, bc, tc
 	if b.selected then
-		bgc, bc = { C.accent[1] * 0.45, C.accent[2] * 0.45, C.accent[3] * 0.45 }, C.accent
+		bgc, bc, tc = { C.accent[1] * 0.45, C.accent[2] * 0.45, C.accent[3] * 0.45 }, C.accent, C.text
+	elseif b.style == "primary" then
+		bgc, bc, tc = { C.accent[1] * 0.75, C.accent[2] * 0.75, C.accent[3] * 0.75 }, C.accent, { 1, 1, 1 }
+	elseif b.style == "danger" then
+		bgc, bc, tc = { 0.26, 0.09, 0.10 }, { 0.75, 0.30, 0.30 }, { 1, 0.78, 0.78 }
 	else
-		bgc, bc = C.panel, C.line
+		bgc, bc, tc = C.panel, C.line, C.text
 	end
 	b.bg:SetVertexColor(bgc[1], bgc[2], bgc[3], 1)
 	b.border:SetVertexColor(bc[1], bc[2], bc[3], 1)
+	b.label:SetTextColor(tc[1], tc[2], tc[3])
 end
 
 -- A flat button. SetText / GetText / SetSelected are provided; the click handler is the OnClick script
 -- (left and right clicks are both delivered, the handler gets (self, mouseButton)).
-function UI.Button(parent, text, w, h, onClick)
+function UI.Button(parent, text, w, h, onClick, style)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetWidth(w)
 	b:SetHeight(h or 24)
 	b.selected = false
+	b.style = style or false
 	b.textValue = text or ""
 	b.bg = b:CreateTexture(nil, "BACKGROUND")
 	b.bg:SetAllPoints(b)
@@ -129,6 +138,38 @@ function UI.Button(parent, text, w, h, onClick)
 	function b:GetText() return self.textValue end
 	function b:SetSelected(on) self.selected = on and true or false; styleButton(self) end
 	styleButton(b)
+	if onClick then b:SetScript("OnClick", onClick) end
+	return b
+end
+
+-- A tab: plain text with an accent underline when selected (same API as a button: SetSelected).
+function UI.Tab(parent, text, w, h, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetWidth(w)
+	b:SetHeight(h or 28)
+	b.selected = false
+	b.textValue = text or ""
+	b.label = UI.Text(b, text, 13, C.muted, w, "CENTER")
+	b.label:SetPoint("CENTER", b, "CENTER", 0, 1)
+	b.under = b:CreateTexture(nil, "ARTWORK")
+	b.under:SetTexture(WHITE)
+	b.under:SetHeight(2)
+	b.under:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+	b.under:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+	b.under:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1)
+	b.under:Hide()
+	b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+	b.hl:SetAllPoints(b)
+	b.hl:SetTexture(WHITE)
+	b.hl:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.10)
+	b:RegisterForClicks("LeftButtonUp")
+	function b:SetText(t) self.textValue = t or ""; self.label:SetText(t or "") end
+	function b:GetText() return self.textValue end
+	function b:SetSelected(on)
+		self.selected = on and true or false
+		if self.selected then self.under:Show(); self.label:SetTextColor(C.text[1], C.text[2], C.text[3])
+		else self.under:Hide(); self.label:SetTextColor(C.muted[1], C.muted[2], C.muted[3]) end
+	end
 	if onClick then b:SetScript("OnClick", onClick) end
 	return b
 end
@@ -278,13 +319,40 @@ Stack.__index = Stack
 -- name: container name for the layout check; (x, y): offset inside parent; w: stack width;
 -- cw, ch: the container's size (for the bounds check)
 function UI.Stack(parent, name, x, y, w, cw, ch)
-	return setmetatable({ parent = parent, name = name, x = x, y = y, w = w, cw = cw, ch = ch, cur = 0, gap = 6 }, Stack)
+	return setmetatable({ parent = parent, name = name, x = x, y = y, w = w, cw = cw, ch = ch, cur = 0, gap = 8,
+		items = {}, marks = {} }, Stack)
+end
+
+local function track(self, widget, xoff, ypos)
+	self.items[#self.items + 1] = { widget, xoff, ypos }
 end
 
 local function place(self, widget, label, xoff, w, h)
 	widget:ClearAllPoints()
 	widget:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + xoff, -(self.y + self.cur))
 	UI.Record(self.name, label, self.x + xoff, self.y + self.cur, w, h, self.cw, self.ch)
+	track(self, widget, xoff, self.y + self.cur)
+end
+
+-- Remember where we are, so everything placed after this point can be shifted later.
+function Stack:Mark(name) self.marks[name] = #self.items + 1 end
+
+-- Shift everything placed after Mark(name) by dy pixels (negative = up) from its original position.
+-- The layout check records the original (tallest) layout, so a shift up can never create an overlap.
+function Stack:ShiftFrom(name, dy)
+	local first = self.marks[name]
+	if not first then return end
+	for i = first, #self.items do
+		local it = self.items[i]
+		it[1]:ClearAllPoints()
+		it[1]:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + it[2], -(it[3] + dy))
+	end
+end
+
+-- Lines a wrapped text of this length needs in w pixels at this font size (same estimate Note uses).
+function UI.EstimateLines(text, size, w)
+	local perLine = math.max(1, math.floor(w / ((size or 11) * 0.56)))
+	return math.max(1, math.ceil(string.len(text) / perLine))
 end
 
 local function advance(self, h) self.cur = self.cur + h + self.gap end
@@ -292,16 +360,26 @@ local function advance(self, h) self.cur = self.cur + h + self.gap end
 function Stack:Space(h) self.cur = self.cur + h end
 
 function Stack:Header(text)
-	local fs = UI.Text(self.parent, text, 13, C.gold, self.w, "LEFT")
+	local fs = UI.Text(self.parent, string.upper(text), 11, C.head, self.w, "LEFT")
 	if fs.SetWordWrap then fs:SetWordWrap(false) end -- one line, cut off rather than wrapped
-	place(self, fs, "header " .. text, 0, self.w, 16)
+	place(self, fs, "header " .. text, 0, self.w, 14)
 	local line = self.parent:CreateTexture(nil, "ARTWORK")
 	line:SetTexture(WHITE)
 	line:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
 	line:SetWidth(self.w)
 	line:SetHeight(1)
-	line:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x, -(self.y + self.cur + 18))
-	advance(self, 20)
+	line:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x, -(self.y + self.cur + 17))
+	track(self, line, 0, self.y + self.cur + 17)
+	advance(self, 18)
+	return fs
+end
+
+-- A larger title for a section whose text changes (the selected slot).
+function Stack:Title(text)
+	local fs = UI.Text(self.parent, text, 14, C.text, self.w, "LEFT")
+	if fs.SetWordWrap then fs:SetWordWrap(false) end
+	place(self, fs, "title " .. text, 0, self.w, 18)
+	advance(self, 18)
 	return fs
 end
 
@@ -348,6 +426,7 @@ function Stack:Slider(label, min, max, step, get, set, fmt)
 	val:ClearAllPoints()
 	val:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + self.w - 56, -(self.y + self.cur))
 	UI.Record(self.name, "slider value " .. label, self.x + self.w - 56, self.y + self.cur, 56, 14, self.cw, self.ch)
+	track(self, val, self.w - 56, self.y + self.cur)
 	self.cur = self.cur + 16
 	local s = UI.Slider(self.parent, min, max, step, get, set, function(v) val:SetText(string.format(fmt or "%d", v)) end, self.w)
 	place(self, s, "slider " .. label, 0, self.w, 16)
@@ -372,7 +451,7 @@ function Stack:Buttons(specs, h)
 	local out, off = {}, 0
 	for i, sp in ipairs(specs) do
 		local bw = sp[3] or each
-		local b = UI.Button(self.parent, sp[1], bw, h, sp[2])
+		local b = UI.Button(self.parent, sp[1], bw, h, sp[2], sp[4])
 		place(self, b, "button " .. sp[1], off, bw, h)
 		off = off + bw + gap
 		out[i] = b
@@ -381,8 +460,8 @@ function Stack:Buttons(specs, h)
 	return out
 end
 
-function Stack:Button(text, onClick, h)
-	return self:Buttons({ { text, onClick } }, h)[1]
+function Stack:Button(text, onClick, h, style)
+	return self:Buttons({ { text, onClick, nil, style } }, h)[1]
 end
 
 function Stack:Height() return self.cur end

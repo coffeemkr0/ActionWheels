@@ -1306,6 +1306,33 @@ for _, m in ipairs(bad) do
 end
 eq(sawOverlap, true, "the layout check reports an overlap"); eq(sawOutside, true, "and a control outside its container")
 for i = #AW.UI.rects, before + 1, -1 do table.remove(AW.UI.rects, i) end
+-- button styles, underline tabs and shifting a section
+local UIk = AW.UI
+local plainBtn = UIk.Button(UIParent, "x", 40, 20, nil)
+local primBtn = UIk.Button(UIParent, "x", 40, 20, nil, "primary")
+local dangBtn = UIk.Button(UIParent, "x", 40, 20, nil, "danger")
+eq(plainBtn.style, false, "a plain button has no style"); eq(primBtn.style, "primary", "primary style"); eq(dangBtn.style, "danger", "danger style")
+local tab = UIk.Tab(UIParent, "Tab", 80, 28, nil)
+tab:SetSelected(true); eq(tab.selected, true, "a tab can be selected")
+tab:SetSelected(false); eq(tab.selected, false, "and deselected")
+eq(UIk.EstimateLines("x", 11, 216), 1, "one short line"); eq(UIk.EstimateLines(string.rep("x", 112), 11, 216), 4, "112 characters take 4 lines in 216 px")
+local moved = {}
+local function fakeWidget(name) return { ClearAllPoints = function() end, SetPoint = function(_, _, _, _, x, y) moved[name] = { x, y } end } end
+local fs = UIk.Stack(UIParent, "fake", 10, 10, 100, 200, 400)
+fs.items = { { fakeWidget("above"), 0, 20 }, { fakeWidget("below1"), 0, 100 }, { fakeWidget("below2"), 5, 160 } }
+fs:Mark("x"); fs.marks.x = 2 -- everything from the second item on
+fs:ShiftFrom("x", -30)
+eq(moved.above, nil, "items above the mark do not move"); eq(moved.below1[2], -(100 - 30), "items below move up by the shift")
+eq(moved.below2[1], 10 + 5, "keeping their horizontal offset")
+fs:ShiftFrom("x", -30)
+eq(moved.below1[2], -(100 - 30), "shifting is absolute, so repeating it changes nothing")
+fs:ShiftFrom("x", 0)
+eq(moved.below1[2], -100, "a shift of 0 restores the original position")
+-- the selected slot type changes the hint, and the controls below follow it
+AW.ShowConfig()
+local scf = AW.ConfigFrame()
+eq(scf.rightStack ~= nil and scf.leftStack ~= nil, true, "the panes keep their stacks for re-layout")
+AW.HideConfig()
 -- the ring preview: neighbouring slot buttons never touch, even with 12 slots
 local function ringGap(n, size, r) return 2 * r * math.sin(math.pi / n) - size end
 eq(ringGap(12, 50, 118) > 0, true, "12 preview slots do not touch")
