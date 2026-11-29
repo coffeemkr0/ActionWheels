@@ -1,0 +1,388 @@
+-- UI: a small flat-styled widget toolkit with automatic (stacked) layout, used by the settings window.
+--
+-- Controls are placed by a Stack that flows top to bottom, so they cannot overlap. Every placed control
+-- records its rectangle in UI.rects; UI.CheckLayout() reports any control that overlaps another or
+-- falls outside its container, and the test run calls it, so layout mistakes fail the tests.
+ActionWheels = ActionWheels or {}
+local AW = ActionWheels
+
+local UI = {}
+AW.UI = UI
+
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local FONT = "Fonts\\ARIALN.TTF"
+
+UI.c = {
+	bg = { 0.06, 0.06, 0.09, 0.98 },
+	panel = { 0.10, 0.10, 0.14, 1 },
+	field = { 0.03, 0.03, 0.06, 1 },
+	line = { 0.26, 0.28, 0.35, 1 },
+	text = { 0.92, 0.92, 0.95 },
+	muted = { 0.62, 0.64, 0.70 },
+	accent = { 0.28, 0.56, 1 },
+	gold = { 1, 0.82, 0.1 },
+	danger = { 1, 0.4, 0.4 },
+	good = { 0.35, 1, 0.5 },
+}
+local C = UI.c
+
+UI.loading = false   -- true while refreshers re-read values: widget callbacks stay quiet
+UI.refreshers = {}   -- functions that re-read their value
+UI.rects = {}        -- layout registry (for UI.CheckLayout)
+
+function UI.Refresh()
+	local was = UI.loading
+	UI.loading = true
+	for _, r in ipairs(UI.refreshers) do r() end
+	UI.loading = was
+end
+
+local function addRefresher(fn) UI.refreshers[#UI.refreshers + 1] = fn end
+
+function UI.Record(container, name, x, y, w, h, cw, ch)
+	UI.rects[#UI.rects + 1] = { c = container, n = name, x = x, y = y, w = w, h = h, cw = cw, ch = ch }
+end
+
+-- Every control must lie inside its container and not overlap a sibling.
+function UI.CheckLayout()
+	local problems, byContainer = {}, {}
+	for _, r in ipairs(UI.rects) do
+		byContainer[r.c] = byContainer[r.c] or {}
+		table.insert(byContainer[r.c], r)
+	end
+	for c, list in pairs(byContainer) do
+		for i, a in ipairs(list) do
+			if a.x < 0 or a.y < 0 or a.x + a.w > a.cw or a.y + a.h > a.ch then
+				problems[#problems + 1] = c .. ": '" .. a.n .. "' is outside its container"
+			end
+			for j = i + 1, #list do
+				local b = list[j]
+				if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h then
+					problems[#problems + 1] = c .. ": '" .. a.n .. "' overlaps '" .. b.n .. "'"
+				end
+			end
+		end
+	end
+	return problems
+end
+
+---------------------------------------------------------------------------
+-- Basic widgets
+---------------------------------------------------------------------------
+function UI.Text(parent, text, size, color, w, justify)
+	local fs = parent:CreateFontString(nil, "OVERLAY")
+	fs:SetFont(FONT, size or 12)
+	local col = color or C.text
+	fs:SetTextColor(col[1], col[2], col[3])
+	fs:SetJustifyH(justify or "LEFT")
+	if w then fs:SetWidth(w) end
+	fs:SetText(text or "")
+	return fs
+end
+
+function UI.Panel(parent, w, h, color)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetWidth(w)
+	f:SetHeight(h)
+	f.bg = f:CreateTexture(nil, "BACKGROUND")
+	f.bg:SetAllPoints(f)
+	f.bg:SetTexture(WHITE)
+	local col = color or C.panel
+	f.bg:SetVertexColor(col[1], col[2], col[3], col[4] or 1)
+	f.border = AW.SquareBorder(f, "BORDER", 1)
+	f.border:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
+	return f
+end
+
+local function styleButton(b)
+	local bgc, bc
+	if b.selected then
+		bgc, bc = { C.accent[1] * 0.45, C.accent[2] * 0.45, C.accent[3] * 0.45 }, C.accent
+	else
+		bgc, bc = C.panel, C.line
+	end
+	b.bg:SetVertexColor(bgc[1], bgc[2], bgc[3], 1)
+	b.border:SetVertexColor(bc[1], bc[2], bc[3], 1)
+end
+
+-- A flat button. SetText / GetText / SetSelected are provided; the click handler is the OnClick script
+-- (left and right clicks are both delivered, the handler gets (self, mouseButton)).
+function UI.Button(parent, text, w, h, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetWidth(w)
+	b:SetHeight(h or 24)
+	b.selected = false
+	b.textValue = text or ""
+	b.bg = b:CreateTexture(nil, "BACKGROUND")
+	b.bg:SetAllPoints(b)
+	b.bg:SetTexture(WHITE)
+	b.border = AW.SquareBorder(b, "BORDER", 1)
+	b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+	b.hl:SetAllPoints(b)
+	b.hl:SetTexture(WHITE)
+	b.hl:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.22)
+	b.label = UI.Text(b, text, 12, C.text, w - 8, "CENTER")
+	b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+	if b.label.SetWordWrap then b.label:SetWordWrap(false) end
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	function b:SetText(t) self.textValue = t or ""; self.label:SetText(t or "") end
+	function b:GetText() return self.textValue end
+	function b:SetSelected(on) self.selected = on and true or false; styleButton(self) end
+	styleButton(b)
+	if onClick then b:SetScript("OnClick", onClick) end
+	return b
+end
+
+-- A checkbox with a label. set(value) may return false to refuse the change.
+function UI.Check(parent, label, get, set, w)
+	local c = CreateFrame("Button", nil, parent)
+	c:SetWidth(w)
+	c:SetHeight(22)
+	c.checked = false
+	c.box = c:CreateTexture(nil, "BACKGROUND")
+	c.box:SetWidth(16)
+	c.box:SetHeight(16)
+	c.box:SetPoint("LEFT", c, "LEFT", 0, 0)
+	c.box:SetTexture(WHITE)
+	c.box:SetVertexColor(C.field[1], C.field[2], C.field[3], 1)
+	c.edge = CreateFrame("Frame", nil, c)
+	c.edge:SetWidth(16)
+	c.edge:SetHeight(16)
+	c.edge:SetPoint("LEFT", c, "LEFT", 0, 0)
+	c.border = AW.SquareBorder(c.edge, "BORDER", 1)
+	c.border:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
+	c.mark = c:CreateTexture(nil, "ARTWORK")
+	c.mark:SetWidth(8)
+	c.mark:SetHeight(8)
+	c.mark:SetPoint("CENTER", c.box, "CENTER", 0, 0)
+	c.mark:SetTexture(WHITE)
+	c.mark:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1)
+	c.mark:Hide()
+	c.label = UI.Text(c, label, 12, C.text, w - 24, "LEFT")
+	c.label:SetPoint("LEFT", c, "LEFT", 24, 0)
+	if c.label.SetWordWrap then c.label:SetWordWrap(false) end
+	c.hl = c:CreateTexture(nil, "HIGHLIGHT")
+	c.hl:SetAllPoints(c)
+	c.hl:SetTexture(WHITE)
+	c.hl:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.12)
+	function c:SetChecked(v)
+		self.checked = v and true or false
+		if self.checked then self.mark:Show() else self.mark:Hide() end
+	end
+	function c:GetChecked() return self.checked end
+	c:SetScript("OnClick", function(self)
+		if UI.loading then return end
+		local v = not self.checked
+		if set(v) == false then return end -- refused (for example: in combat)
+		self:SetChecked(v)
+	end)
+	addRefresher(function() c:SetChecked(get()) end)
+	return c
+end
+
+-- A button that steps through options (left-click forward, right-click back).
+-- options = { { value, "Label" }, ... }; set(value) may return false to refuse.
+function UI.Cycle(parent, options, get, set, w)
+	local function idx()
+		local v = get()
+		for i, o in ipairs(options) do if o[1] == v then return i end end
+		return 1
+	end
+	local b = UI.Button(parent, "", w, 24, nil)
+	b:SetScript("OnClick", function(self, mouse)
+		if UI.loading then return end
+		local n, i = #options, idx()
+		i = (mouse == "RightButton") and ((i - 2) % n) + 1 or (i % n) + 1
+		if set(options[i][1]) == false then return end
+		self:SetText(options[i][2])
+	end)
+	b.refresh = function() b:SetText(options[idx()][2]) end
+	addRefresher(b.refresh)
+	return b
+end
+
+-- A text box that commits when you leave it (Enter, Tab or clicking elsewhere) and cancels on Escape.
+-- onCommit(text) applies the change (omit it for boxes that are read by a Save button); onCancel() restores.
+function UI.Edit(parent, w, h, onCommit, onCancel)
+	local e = CreateFrame("EditBox", nil, parent)
+	e:SetWidth(w)
+	e:SetHeight(h or 24)
+	e:SetAutoFocus(false)
+	e:SetFont(FONT, 12, "")
+	e:SetTextColor(C.text[1], C.text[2], C.text[3])
+	e:SetTextInsets(6, 6, 0, 0)
+	e.cancelled = false
+	e.bg = e:CreateTexture(nil, "BACKGROUND")
+	e.bg:SetAllPoints(e)
+	e.bg:SetTexture(WHITE)
+	e.bg:SetVertexColor(C.field[1], C.field[2], C.field[3], 1)
+	e.border = AW.SquareBorder(e, "BORDER", 1)
+	e.border:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
+	e:SetScript("OnEditFocusGained", function() e.border:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1) end)
+	e:SetScript("OnEscapePressed", function()
+		e.cancelled = true
+		e:ClearFocus()
+	end)
+	e:SetScript("OnEnterPressed", function() e:ClearFocus() end) -- leaving the box commits it
+	e:SetScript("OnEditFocusLost", function()
+		e.border:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
+		if e.cancelled then
+			e.cancelled = false
+			if onCancel then onCancel() end
+			return
+		end
+		if onCommit then onCommit(e:GetText()) end
+	end)
+	return e
+end
+
+-- A horizontal slider. onText(value) is called whenever the value changes (to update a readout).
+function UI.Slider(parent, min, max, step, get, set, onText, w)
+	local s = CreateFrame("Slider", nil, parent)
+	s:SetWidth(w)
+	s:SetHeight(16)
+	s:EnableMouse(true)
+	s:SetOrientation("HORIZONTAL")
+	s:SetMinMaxValues(min, max)
+	s:SetValueStep(step)
+	if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
+	s.track = s:CreateTexture(nil, "BACKGROUND")
+	s.track:SetPoint("LEFT", s, "LEFT", 0, 0)
+	s.track:SetPoint("RIGHT", s, "RIGHT", 0, 0)
+	s.track:SetHeight(4)
+	s.track:SetTexture(WHITE)
+	s.track:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
+	s:SetThumbTexture(WHITE)
+	local thumb = s:GetThumbTexture()
+	if thumb then
+		thumb:SetWidth(10)
+		thumb:SetHeight(16)
+		thumb:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1)
+	end
+	s:SetScript("OnValueChanged", function(_, v)
+		if onText then onText(v) end
+		if UI.loading then return end
+		if set(v) == false then s:SetValue(get()) end
+	end)
+	s.refresh = function() s:SetValue(get()); if onText then onText(get()) end end
+	addRefresher(s.refresh)
+	return s
+end
+
+---------------------------------------------------------------------------
+-- Stack: flows controls top to bottom inside a container and records their rectangles.
+---------------------------------------------------------------------------
+local Stack = {}
+Stack.__index = Stack
+
+-- name: container name for the layout check; (x, y): offset inside parent; w: stack width;
+-- cw, ch: the container's size (for the bounds check)
+function UI.Stack(parent, name, x, y, w, cw, ch)
+	return setmetatable({ parent = parent, name = name, x = x, y = y, w = w, cw = cw, ch = ch, cur = 0, gap = 6 }, Stack)
+end
+
+local function place(self, widget, label, xoff, w, h)
+	widget:ClearAllPoints()
+	widget:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + xoff, -(self.y + self.cur))
+	UI.Record(self.name, label, self.x + xoff, self.y + self.cur, w, h, self.cw, self.ch)
+end
+
+local function advance(self, h) self.cur = self.cur + h + self.gap end
+
+function Stack:Space(h) self.cur = self.cur + h end
+
+function Stack:Header(text)
+	local fs = UI.Text(self.parent, text, 13, C.gold, self.w, "LEFT")
+	if fs.SetWordWrap then fs:SetWordWrap(false) end -- one line, cut off rather than wrapped
+	place(self, fs, "header " .. text, 0, self.w, 16)
+	local line = self.parent:CreateTexture(nil, "ARTWORK")
+	line:SetTexture(WHITE)
+	line:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
+	line:SetWidth(self.w)
+	line:SetHeight(1)
+	line:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x, -(self.y + self.cur + 18))
+	advance(self, 20)
+	return fs
+end
+
+-- Wrapped muted text. The height is estimated from the text length so the layout can reserve it.
+function Stack:Note(text, size, color)
+	size = size or 11
+	local perLine = math.max(1, math.floor(self.w / (size * 0.56)))
+	local lines = math.max(1, math.ceil(string.len(text) / perLine))
+	local h = lines * (size + 3)
+	local fs = UI.Text(self.parent, text, size, color or C.muted, self.w, "LEFT")
+	if fs.SetWordWrap then fs:SetWordWrap(true) end
+	place(self, fs, "note: " .. string.sub(text, 1, 24), 0, self.w, h)
+	advance(self, h)
+	return fs
+end
+
+-- A small caption above a control
+function Stack:Caption(text)
+	local fs = UI.Text(self.parent, text, 11, C.muted, self.w, "LEFT")
+	place(self, fs, "caption " .. text, 0, self.w, 14)
+	self.cur = self.cur + 15
+	return fs
+end
+
+function Stack:Check(label, get, set)
+	local c = UI.Check(self.parent, label, get, set, self.w)
+	place(self, c, "check " .. label, 0, self.w, 22)
+	advance(self, 22)
+	return c
+end
+
+function Stack:Cycle(label, options, get, set)
+	self:Caption(label)
+	local b = UI.Cycle(self.parent, options, get, set, self.w)
+	place(self, b, "cycle " .. label, 0, self.w, 24)
+	advance(self, 24)
+	return b
+end
+
+function Stack:Slider(label, min, max, step, get, set, fmt)
+	local head = UI.Text(self.parent, label, 11, C.muted, self.w - 60, "LEFT")
+	place(self, head, "slider label " .. label, 0, self.w - 60, 14)
+	local val = UI.Text(self.parent, "", 11, C.text, 56, "RIGHT")
+	val:ClearAllPoints()
+	val:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + self.w - 56, -(self.y + self.cur))
+	UI.Record(self.name, "slider value " .. label, self.x + self.w - 56, self.y + self.cur, 56, 14, self.cw, self.ch)
+	self.cur = self.cur + 16
+	local s = UI.Slider(self.parent, min, max, step, get, set, function(v) val:SetText(string.format(fmt or "%d", v)) end, self.w)
+	place(self, s, "slider " .. label, 0, self.w, 16)
+	advance(self, 16)
+	return s
+end
+
+function Stack:Edit(label, onCommit, onCancel)
+	if label then self:Caption(label) end
+	local e = UI.Edit(self.parent, self.w, 24, onCommit, onCancel)
+	place(self, e, "edit " .. tostring(label), 0, self.w, 24)
+	advance(self, 24)
+	return e
+end
+
+-- A row of buttons: specs = { { "Text", onClick, width? }, ... }; widths without a size share the rest.
+function Stack:Buttons(specs, h)
+	h = h or 26
+	local gap, fixed, free = 4, 0, 0
+	for _, sp in ipairs(specs) do if sp[3] then fixed = fixed + sp[3] else free = free + 1 end end
+	local each = free > 0 and math.floor((self.w - gap * (#specs - 1) - fixed) / free) or 0
+	local out, off = {}, 0
+	for i, sp in ipairs(specs) do
+		local bw = sp[3] or each
+		local b = UI.Button(self.parent, sp[1], bw, h, sp[2])
+		place(self, b, "button " .. sp[1], off, bw, h)
+		off = off + bw + gap
+		out[i] = b
+	end
+	advance(self, h)
+	return out
+end
+
+function Stack:Button(text, onClick, h)
+	return self:Buttons({ { text, onClick } }, h)[1]
+end
+
+function Stack:Height() return self.cur end

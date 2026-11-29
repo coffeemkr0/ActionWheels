@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Settings window overhaul.** A bigger window (820 x 580, and a *Settings window size* slider in the Look tab) with a flat dark style replacing the default game buttons and boxes.
+  - **Wheels tab is now three panes:** the list of wheels on the left (click to select; New, Copy, Delete, Move up / down, plus the selected wheel's name, *Opens first when*, on-screen button, key and *To action bar*), a big wheel preview in the middle (click a slot to edit it, drop spells, items and macros on it, change the slot count), and the slot editor on the right (type, value, label, icon, border colour, cooldown strip, Save / Clear, Swap, key).
+  - **Settings, Look, Tracker and Share** are rebuilt as clean two-column pages with headed sections and consistent spacing; nothing shares a row any more.
+  - Controls are placed by a layout helper and checked by the tests for overlaps, so a control can no longer end up under another one.
 - **Keys for single slots.** Give a slot its own key (editor > slot form > **Key** button, `/aw bind <slot> <key>`) and pressing it uses that slot directly, with the wheel closed, like an action bar button. A key on a sub-wheel slot opens that wheel. Works in combat (the bindings themselves can only be changed out of combat).
 - **Keys for whole wheels.** Give a wheel a key (editor > **Key** button beside *Put on action bar*, `/aw bind wheel <key>`) to open it directly. The key follows the wheel if you reorder wheels.
 - Click a Key button to set it (press the key, with Shift / Ctrl / Alt if you like; Esc cancels, Backspace clears); right-click it to clear. A key has one owner: giving it to something else moves it, and a key the game already uses is mentioned (ActionWheels' binding takes priority). `/aw binds` lists them all; `/aw unbind <slot|wheel>` removes one. Keys are saved with the wheel and are not included in exports, and a copied wheel starts without keys.

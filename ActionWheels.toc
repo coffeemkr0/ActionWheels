@@ -12,6 +12,7 @@ Defaults.lua
 Wheel.lua
 Tracker.lua
 Keys.lua
+UI.lua
 Share.lua
 Minimap.lua
 Config.lua

@@ -1,6 +1,6 @@
 -- Run via tests/run_tests.py (Lua 5.1 through lupa). Run from the repo root.
 dofile("tests/wow_stubs.lua")
-for _, f in ipairs({ "Core", "Slots", "State", "Defaults", "Wheel", "Tracker", "Keys", "Share", "Minimap", "Config" }) do
+for _, f in ipairs({ "Core", "Slots", "State", "Defaults", "Wheel", "Tracker", "Keys", "UI", "Share", "Minimap", "Config" }) do
 	assert(loadfile(f .. ".lua"), f)()
 end
 local AW = ActionWheels
@@ -1285,6 +1285,31 @@ AW.RefreshConfig()
 AW.HideConfig()
 AW.AssignKey("main", 1, "")
 AW.Slash("reset")
+
+-- ===== settings window layout =====
+AW.HideConfig()
+AW.ShowConfig()
+local problems = AW.UI.CheckLayout()
+for _, msg in ipairs(problems) do print("LAYOUT: " .. msg) end
+eq(#problems, 0, "no control overlaps another or sticks out of its pane (" .. #AW.UI.rects .. " controls checked)")
+eq(#AW.UI.rects > 100, true, "the layout registry covers the window")
+-- the checker itself catches an overlap and an out-of-bounds control
+local before = #AW.UI.rects
+AW.UI.Record("selftest", "a", 10, 10, 50, 20, 200, 100)
+AW.UI.Record("selftest", "b", 40, 20, 50, 20, 200, 100)
+AW.UI.Record("selftest", "c", 190, 10, 30, 20, 200, 100)
+local bad = AW.UI.CheckLayout()
+local sawOverlap, sawOutside = false, false
+for _, m in ipairs(bad) do
+	if string.find(m, "'a' overlaps 'b'", 1, true) then sawOverlap = true end
+	if string.find(m, "'c' is outside", 1, true) then sawOutside = true end
+end
+eq(sawOverlap, true, "the layout check reports an overlap"); eq(sawOutside, true, "and a control outside its container")
+for i = #AW.UI.rects, before + 1, -1 do table.remove(AW.UI.rects, i) end
+-- the ring preview: neighbouring slot buttons never touch, even with 12 slots
+local function ringGap(n, size, r) return 2 * r * math.sin(math.pi / n) - size end
+eq(ringGap(12, 50, 118) > 0, true, "12 preview slots do not touch")
+AW.HideConfig()
 
 -- the refresh loop runs on shown pages without errors
 AW.Slash("reset")
