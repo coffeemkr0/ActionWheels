@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1
 - **Fix: the key-binding prompt was hard to read** (no background, and a stray `\n` in the text). It is now a solid box with a blue border and larger text. The same wrong file path had left the **log window** without its background and font; fixed. A test now fails if a game path is ever written that way again.
 - **Icon picker:** a **Pick...** button beside the Icon box in the slot editor opens a grid of the game's icons. Page with the arrows or the mouse wheel, search by name, filter Spells / Items, hover for the name, click to choose.
 - **You can drag a mount from the mount journal onto a slot.** It becomes a spell slot that summons the mount, with the journal's icon. Companion-style mounts (older clients) work too. If the game hands over something unexpected, the chat message now says exactly what it gave, so it can be fixed.
