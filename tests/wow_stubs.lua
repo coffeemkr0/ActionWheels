@@ -46,3 +46,13 @@ function GetCursorPosition() return 500, 400 end
 function GetTime() return 1000 end
 _CLEARED = 0
 function ClearCursor() _CLEARED = _CLEARED + 1 end
+
+-- key bindings
+_BINDS, _BASE_BINDS = {}, {}
+_SHIFT, _CTRL, _ALT = false, false, false
+function IsShiftKeyDown() return _SHIFT end
+function IsControlKeyDown() return _CTRL end
+function IsAltKeyDown() return _ALT end
+function GetBindingAction(key) return _BASE_BINDS[key] or "" end
+function ClearOverrideBindings(owner) _BINDS = {} end
+function SetOverrideBindingClick(owner, priority, key, button, mouse) _BINDS[key] = button end

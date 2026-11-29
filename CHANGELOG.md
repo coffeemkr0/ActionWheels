@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Keys for single slots.** Give a slot its own key (editor > slot form > **Key** button, `/aw bind <slot> <key>`) and pressing it uses that slot directly, with the wheel closed, like an action bar button. A key on a sub-wheel slot opens that wheel. Works in combat (the bindings themselves can only be changed out of combat).
+- **Keys for whole wheels.** Give a wheel a key (editor > **Key** button beside *Put on action bar*, `/aw bind wheel <key>`) to open it directly. The key follows the wheel if you reorder wheels.
+- Click a Key button to set it (press the key, with Shift / Ctrl / Alt if you like; Esc cancels, Backspace clears); right-click it to clear. A key has one owner: giving it to something else moves it, and a key the game already uses is mentioned (ActionWheels' binding takes priority). `/aw binds` lists them all; `/aw unbind <slot|wheel>` removes one. Keys are saved with the wheel and are not included in exports, and a copied wheel starts without keys.
+- **Fix:** saving the slot form, dropping something on a slot, or `/aw set` no longer throws away the slot's border colour and cooldown-strip tick (they, and the key, are kept).
 - **Global cooldown on spell slots.** Spell slices (and `#showtooltip` macros that point at a spell) now show the global cooldown as a subtle dark swipe, like the action bars, so you can see when the next spell can be cast. A spell with a cooldown of its own shows that swirl instead. Works in combat (it uses the game's cooldown duration object there). Turn it off in Look > *Show the global cooldown on spell slots* or with `/aw gcd`.
 
 ## 1.0.0

@@ -207,6 +207,11 @@ local function RefreshWheels()
 	LoadForm()
 	if frame.refreshColor then frame.refreshColor() end
 	if frame.refreshTrack then frame.refreshTrack() end
+	-- the key buttons show the current key (left-click sets, right-click clears)
+	local function short(k) return (string.gsub(string.gsub(string.gsub(k, "SHIFT%-", "S-"), "CTRL%-", "C-"), "ALT%-", "A-")) end
+	local sl = def.items[sel]
+	frame.slotKeyBtn:SetText((sl and sl.key) and short(sl.key) or "Set key")
+	frame.wheelKeyBtn:SetText(def.key and ("Key: " .. short(def.key)) or "Key: none")
 end
 
 local function SelectSlot(i)
@@ -235,6 +240,7 @@ local function SaveForm()
 		elseif string.find(icon, "[\\/]") then slot.icon = icon
 		else slot.icon = "Interface\\Icons\\" .. icon end
 	end
+	AW.KeepSlotExtras(def.items[sel], slot)
 	def.items[sel] = slot
 	frame.status:SetText("|cff60ff60Saved.|r")
 	AW.ApplyLayout()
@@ -353,7 +359,14 @@ local function BuildWheelsTab(t)
 		p.current = id
 		AW.ApplyLayout(); sel = 1; RefreshWheels()
 	end)
-	Text(t, "(buttons: Shift + drag moves them)", 240, -88, "GameFontDisableSmall")
+	frame.wheelKeyBtn = Button(t, "Key: none", 466, -60, 86, nil)
+	frame.wheelKeyBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	frame.wheelKeyBtn:SetScript("OnClick", function(_, mb)
+		if Locked() then return end
+		local _, id = Cur()
+		if mb == "RightButton" then AW.AssignKey(id, nil, "") return end
+		AW.CaptureKey("opening this wheel", function(k) AW.AssignKey(id, nil, k) end)
+	end)
 
 	-- preview ring
 	frame.ring = CreateFrame("Frame", nil, t)
@@ -390,7 +403,16 @@ local function BuildWheelsTab(t)
 	local hint = Text(t, "Drag a spell, item or macro onto a slot, or pick a slot and fill in the form.", 4, -380, "GameFontHighlightSmall", 280)
 
 	-- slot form
-	frame.slotTitle = Text(t, "Slot 1", 310, -98, "GameFontNormal", 240)
+	frame.slotTitle = Text(t, "Slot 1", 310, -98, "GameFontNormal", 150)
+	frame.slotKeyBtn = Button(t, "Set key", 462, -94, 90, nil)
+	frame.slotKeyBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	frame.slotKeyBtn:SetScript("OnClick", function(_, mb)
+		if Locked() then return end
+		local _, id, def = Cur()
+		if not def.items[sel] then AW.Print("Put something in the slot first, then give it a key.") return end
+		if mb == "RightButton" then AW.AssignKey(id, sel, "") return end
+		AW.CaptureKey("slot " .. sel, function(k) AW.AssignKey(id, sel, k) end)
+	end)
 	frame.kindButtons = {}
 	for i, k in ipairs(KINDS) do
 		local b = CreateFrame("Button", nil, t, "UIPanelButtonTemplate")

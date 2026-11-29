@@ -142,6 +142,7 @@ function AW.DropOnSlot(wheelId, idx)
 	if not slot then if why then AW.Print(why) end return false end
 	local def = AW.P().wheels[wheelId]
 	if not def or idx < 1 or idx > def.slots then return false end
+	AW.KeepSlotExtras(def.items[idx], slot)
 	def.items[idx] = slot
 	if ClearCursor then ClearCursor() end
 	AW.ApplyLayout()
@@ -269,6 +270,7 @@ function AW.DuplicateWheel(p, id)
 	local dst = p.wheels[new]
 	dst.slots = src.slots
 	dst.items = AW.Copy(src.items)
+	for _, s in pairs(dst.items) do s.key = nil end -- a key belongs to one slot only
 	return new
 end
 
@@ -363,6 +365,7 @@ AW.OnEvent = function(_, event, a1, a2, a3)
 		end
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		if AW.HideConfig then AW.HideConfig() end -- editing is locked in combat
+		if AW.CancelCapture then AW.CancelCapture() end
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		-- changes made during combat were held back; apply them now
 		if AW.pendingApply then AW.ApplyLayout() end
@@ -387,6 +390,7 @@ local HELP = {
 	"/aw wheel auto [mounted]   - open this wheel first when a macro condition holds (off to clear)",
 	"/aw launcher [wheel|lock|unlock|reset]   (on-screen buttons: last wheel used / this wheel)",
 	"/aw open [first|last|<wheel>]   /aw swap <a> <b>   /aw tracker [lock|unlock|reset]   /aw tooltips   /aw gcd   /aw sounds   /aw wheel move up|down|copy",
+	"/aw bind <slot|wheel> <key>   /aw unbind <slot|wheel>   /aw binds   (keys for slots / wheels; or use the Key buttons in the editor)",
 	"/aw macro [last|first|<wheel>]   makes an action-bar macro for a wheel and puts it on your cursor",
 	"/aw minimap   /aw keys   /aw buffs   /aw inspect <spell>   /aw debug   /aw reset   (restore the starter wheel)",
 	"/aw (no arguments) opens the settings window",
@@ -420,6 +424,7 @@ function AW.Slash(msg)
 			if id == p.current then return AW.Print("A wheel can't open itself.") end
 			slot.wheel = id
 		end
+		AW.KeepSlotExtras(def.items[idx], slot)
 		def.items[idx] = slot
 		local held = AW.InCombat() and " (it will apply when combat ends)" or ""
 		return done(true, "slot " .. idx .. " = " .. AW.DescribeSlot(slot) .. held)
@@ -582,6 +587,30 @@ function AW.Slash(msg)
 			if AW.RefreshConfig then AW.RefreshConfig() end
 			return AW.Print("cooldown strip " .. (tr.hide and "hidden" or "shown"))
 		end
+	elseif cmd == "bind" then
+		local what, key = string.match(rest, "^(%S+)%s+(%S+)$")
+		if not what then return AW.Print("Usage: /aw bind <slot number | wheel> <key>   e.g. /aw bind 3 SHIFT-F  or  /aw bind wheel F5") end
+		key = string.upper(key)
+		if what == "wheel" then
+			if AW.AssignKey(p.current, nil, key) then AW.Print("'" .. def.name .. "' opens with " .. key) end
+		else
+			local idx = tonumber(what)
+			if not idx or idx < 1 or idx > def.slots then return AW.Print("Slot must be a number from 1 to " .. def.slots .. ".") end
+			if AW.AssignKey(p.current, idx, key) then AW.Print("slot " .. idx .. " uses " .. key) end
+		end
+	elseif cmd == "unbind" then
+		local what = rest
+		if what == "wheel" then AW.AssignKey(p.current, nil, "")
+		else
+			local idx = tonumber(what)
+			if not idx or idx < 1 or idx > def.slots then return AW.Print("Usage: /aw unbind <slot number | wheel>") end
+			AW.AssignKey(p.current, idx, "")
+		end
+		AW.Print("key removed")
+	elseif cmd == "binds" then
+		local list = AW.ListKeys()
+		if #list == 0 then return AW.Print("No wheel or slot keys set. Use the Key buttons in the editor, or /aw bind.") end
+		for _, e in ipairs(list) do AW.Print(e[1] .. "  ->  " .. e[2]) end
 	elseif cmd == "gcd" then
 		p.settings.showGcd = not (p.settings.showGcd ~= false)
 		return AW.Print("global cooldown swipe " .. (p.settings.showGcd and "on" or "off"))

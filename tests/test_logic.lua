@@ -1,6 +1,6 @@
 -- Run via tests/run_tests.py (Lua 5.1 through lupa). Run from the repo root.
 dofile("tests/wow_stubs.lua")
-for _, f in ipairs({ "Core", "Slots", "State", "Defaults", "Wheel", "Tracker", "Share", "Minimap", "Config" }) do
+for _, f in ipairs({ "Core", "Slots", "State", "Defaults", "Wheel", "Tracker", "Keys", "Share", "Minimap", "Config" }) do
 	assert(loadfile(f .. ".lua"), f)()
 end
 local AW = ActionWheels
@@ -1150,6 +1150,140 @@ gs1.gcd.SetCooldownFromDurationObject = nil
 C_Spell, issecretvalue, GetSpellInfo = nil, nil, nil
 for _, sl in ipairs({ gs1, gs2, gs3, gs4 }) do sl.gcd.SetCooldown = nil end
 GetSpellCooldown = savedCd
+AW.Slash("reset")
+
+-- ===== keys for slots and wheels =====
+AW.Slash("reset")
+eq(AW.ValidKey("F5"), true, "plain key"); eq(AW.ValidKey("SHIFT-F5"), true, "with a modifier"); eq(AW.ValidKey("ALT-CTRL-SHIFT-X"), true, "all modifiers")
+eq(AW.ValidKey("SHIFT--"), true, "the minus key"); eq(AW.ValidKey("BUTTON3"), true, "a mouse button")
+eq(AW.ValidKey("SHIFT"), false, "a modifier alone"); eq(AW.ValidKey("CTRL-SHIFT"), false, "modifiers alone"); eq(AW.ValidKey("ESCAPE"), false, "Escape")
+eq(AW.ValidKey(""), false, "empty"); eq(AW.ValidKey("A B"), false, "spaces"); eq(AW.ValidKey(nil), false, "nil"); eq(AW.ValidKey("A|B"), false, "pipe")
+eq(AW.KeyCombo("F5", false, false, false), "F5", "combo: none"); eq(AW.KeyCombo("F5", true, false, false), "SHIFT-F5", "combo: shift")
+eq(AW.KeyCombo("X", true, true, true), "ALT-CTRL-SHIFT-X", "combo: the game's modifier order")
+eq(AW.KeyCombo("LSHIFT", false, false, false), nil, "a bare modifier key is not a combo")
+-- assigning and applying
+local p = AW.P()
+eq(AW.AssignKey("main", 1, "SHIFT-F"), true, "give a slot a key")
+eq(p.wheels.main.items[1].key, "SHIFT-F", "stored on the slot")
+eq(_BINDS["SHIFT-F"], "ActionWheelsP1S1", "the key clicks that slice")
+eq(AW.AssignKey("main", nil, "F5"), true, "give a wheel a key")
+eq(_BINDS["F5"], "ActionWheelsOpen1", "the key clicks the wheel's opener")
+eq(AW.AssignKey("main", 99, "F6"), false, "no key for a slot that does not exist")
+p.wheels.main.items[2] = nil
+eq(AW.AssignKey("main", 2, "F6"), false, "no key for an empty slot")
+eq(AW.AssignKey("main", 1, "SHIFT"), false, "a bare modifier is refused")
+-- a key has one owner
+AW.Slash("wheel new Second")
+eq(AW.AssignKey("w2", nil, "F5"), true, "give the same key to another wheel")
+eq(p.wheels.main.key, nil, "it is taken from the first")
+eq(_BINDS["F5"], "ActionWheelsOpen2", "and now opens the second wheel")
+AW.P().wheels.w2.items[1] = { type = "spell", spell = "A" }
+eq(AW.AssignKey("w2", 1, "SHIFT-F"), true, "a slot key moves too")
+eq(p.wheels.main.items[1].key, nil, "off the old slot")
+eq(_BINDS["SHIFT-F"], "ActionWheelsP2S1", "wheel 2, slot 1")
+-- following the layout
+AW.Slash("wheel select w2")
+AW.Slash("wheel move up")
+eq(_BINDS["F5"], "ActionWheelsOpen1", "reordering wheels moves the binding with the wheel")
+eq(_BINDS["SHIFT-F"], "ActionWheelsP1S1", "and the slot keys")
+AW.Slash("wheel select main")
+-- a sub-wheel slot opens that wheel
+AW.P().wheels.main.items[3] = { type = "wheel", wheel = "w2" }
+AW.AssignKey("main", 3, "F7")
+eq(_BINDS["F7"], "ActionWheelsOpen1", "a sub-wheel slot's key opens the sub-wheel (now wheel 1)")
+-- conflicts with the game's own bindings are reported
+_BASE_BINDS["F8"] = "MULTIACTIONBAR1BUTTON1"
+_PRINTED = _PRINTED
+AW.AssignKey("main", 1, "F8")
+local warned = false
+for _, m in ipairs(_PRINTED) do if string.find(m, "MULTIACTIONBAR1BUTTON1", 1, true) then warned = true end end
+eq(warned, true, "a key the game already uses is mentioned")
+_BASE_BINDS["F8"] = nil
+-- clearing
+AW.AssignKey("main", 1, "")
+eq(p.wheels.main.items[1].key, nil, "key cleared"); eq(_BINDS["F8"], nil, "and unbound")
+-- combat: bindings wait
+_COMBAT = true
+p.wheels.main.items[3].key = "F9"
+AW.ApplyKeyBindings()
+eq(_BINDS["F9"], nil, "no binding changes in combat"); eq(AW.pendingApply, true, "they wait")
+_COMBAT = false
+AW.OnEvent(nil, "PLAYER_REGEN_ENABLED")
+eq(_BINDS["F9"] ~= nil, true, "and are applied when combat ends")
+-- slot extras survive replacing a slot
+AW.Slash("reset")
+p = AW.P()
+p.wheels.main.items[2].color = "red"; p.wheels.main.items[2].track = true
+AW.AssignKey("main", 2, "F10")
+AW.Slash("set 2 spell Aimed Shot")
+eq(p.wheels.main.items[2].spell, "Aimed Shot", "slot replaced")
+eq(p.wheels.main.items[2].key, "F10", "key kept"); eq(p.wheels.main.items[2].color, "red", "colour kept"); eq(p.wheels.main.items[2].track, true, "strip tick kept")
+GetCursorInfo = function() return "spell", 3, "spell", 19434 end
+GetSpellInfo = function() return "Multi-Shot" end
+AW.DropOnSlot("main", 2)
+eq(p.wheels.main.items[2].spell, "Multi-Shot", "a drop replaced it"); eq(p.wheels.main.items[2].key, "F10", "key kept through a drop")
+GetCursorInfo, GetSpellInfo = function() return nil end, nil
+-- copies and exports never carry keys
+AW.AssignKey("main", nil, "F11")
+AW.Slash("wheel copy")
+local copy = p.wheels[p.current]
+eq(copy.key, nil, "a copied wheel has no key"); eq(copy.items[2].key, nil, "nor do its slots")
+eq(p.wheels.main.items[2].key, "F10", "the original keeps its keys")
+local kimp = AW.PreviewImport(AW.ExportWheels({ "main" }))
+eq(kimp.wheels[1].key, nil, "imports have no wheel key"); eq(kimp.wheels[1].items[2].key, nil, "or slot keys")
+-- slash commands
+AW.Slash("wheel select main")
+AW.Slash("bind 3 CTRL-G")
+eq(p.wheels.main.items[3].key, "CTRL-G", "/aw bind <slot> <key>")
+AW.Slash("bind wheel f12")
+eq(p.wheels.main.key, "F12", "/aw bind wheel <key> (upper-cased)")
+AW.Slash("bind 99 X")
+AW.Slash("bind")
+local n = #AW.ListKeys()
+eq(n >= 3, true, "/aw binds lists them")
+AW.Slash("binds")
+AW.Slash("unbind 3")
+eq(p.wheels.main.items[3].key, nil, "/aw unbind <slot>")
+AW.Slash("unbind wheel")
+eq(p.wheels.main.key, nil, "/aw unbind wheel")
+-- the "press a key" popup
+IsShiftKeyDown = function() return _SHIFT end
+local got, calls = nil, 0
+AW.CaptureKey("slot 1", function(k) got = k; calls = calls + 1 end)
+AW.HandleCaptureKey("LSHIFT"); eq(calls, 0, "a modifier alone is ignored")
+_SHIFT = true; AW.HandleCaptureKey("F3"); eq(got, "SHIFT-F3", "the combo is captured with the held modifiers"); _SHIFT = false
+eq(calls, 1, "once")
+AW.HandleCaptureKey("F4"); eq(calls, 1, "the popup is closed after a key")
+AW.CaptureKey("slot 1", function(k) got = k; calls = calls + 1 end)
+AW.HandleCaptureKey("ESCAPE"); eq(calls, 1, "Escape cancels")
+AW.HandleCaptureKey("F4"); eq(calls, 1, "and closes the popup")
+AW.CaptureKey("slot 1", function(k) got = k; calls = calls + 1 end)
+AW.HandleCaptureKey("BACKSPACE"); eq(got, "", "Backspace clears"); eq(calls, 2, "")
+_COMBAT = true
+AW.CaptureKey("slot 1", function() calls = calls + 100 end)
+AW.HandleCaptureKey("F4"); eq(calls, 2, "no key capture in combat")
+_COMBAT = false
+IsShiftKeyDown = nil
+-- the editor's Key buttons
+AW.Slash("reset")
+AW.HideConfig()
+AW.EditSlot("main", 1) -- opens the editor with slot 1 selected
+local kcf = AW.ConfigFrame()
+p = AW.P()
+AW.AssignKey("main", 1, "F2"); AW.AssignKey("main", nil, "F3")
+AW.RefreshConfig()
+eq(kcf.slotKeyBtn:GetText(), "F2", "the slot button shows its key"); eq(kcf.wheelKeyBtn:GetText(), "Key: F3", "the wheel button shows its key")
+AW.AssignKey("main", 1, "SHIFT-F2")
+AW.RefreshConfig()
+eq(kcf.slotKeyBtn:GetText(), "S-F2", "modifiers are shortened to fit")
+kcf.slotKeyBtn._OnClick(kcf.slotKeyBtn, "RightButton")
+eq(p.wheels.main.items[1].key, nil, "right-click clears the slot key")
+kcf.wheelKeyBtn._OnClick(kcf.wheelKeyBtn, "RightButton")
+eq(p.wheels.main.key, nil, "right-click clears the wheel key")
+AW.AssignKey("main", 1, "F2")
+AW.RefreshConfig()
+AW.HideConfig()
+AW.AssignKey("main", 1, "")
 AW.Slash("reset")
 
 -- the refresh loop runs on shown pages without errors

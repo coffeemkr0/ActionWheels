@@ -1028,5 +1028,6 @@ function AW.ApplyLayout()
 	for k, page in pairs(pages) do
 		if k <= count and pageName(k) == home then page:Show() else page:Hide() end
 	end
+	if AW.ApplyKeyBindings then AW.ApplyKeyBindings() end -- slot / wheel keys follow the layout
 	return true
 end

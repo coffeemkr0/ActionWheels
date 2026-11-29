@@ -38,6 +38,13 @@ No keyboard needed. All of these work in combat:
 - **Where it opens:** a wheel opened from an **action bar** macro appears at the **screen centre** (the bar is at the screen edge); change it in Settings > *Action bar buttons open* or `/aw barat cursor|center`. The **on-screen buttons** follow the normal *Opens at* setting, so they open where you put them if that is set to the cursor.
 - Click outside the wheel, or the button again, to close it.
 
+## Keys for slots and wheels
+- **A key for one slot:** in the editor, pick the slot and click its **Key** button (top right of the slot form), then press the key (hold Shift / Ctrl / Alt for a combination; a middle or side mouse button works too). Pressing it uses the slot directly, **with the wheel closed**, like an action bar button; on a sub-wheel slot it opens that wheel. `/aw bind 3 SHIFT-F` does the same from chat.
+- **A key for a whole wheel:** the **Key** button next to *Put on action bar* on the Wheels tab (or `/aw bind wheel F5`) opens that wheel. The key follows the wheel when you reorder wheels.
+- Right-click a Key button, or press Backspace in the popup, to clear it; Esc cancels. `/aw binds` lists every key, `/aw unbind <slot|wheel>` removes one.
+- A key has one owner: giving it to another slot or wheel moves it. If the game already uses that key, ActionWheels says so and its binding takes priority. Bindings can only be changed out of combat, but they work in combat. Keys are saved with the wheel (so they follow per-character wheels), are not exported, and a copied wheel starts without keys.
+- A slot key acts when you release it, like clicking the slice. Item, macro and pet slots close nothing (the wheel is not open); a spell slot's flash and sound only show if the wheel happens to be open.
+
 ## Cooldown strip: see when a spell is ready without opening the wheel
 A small row of icons on screen (the **Tracker** tab, or `/aw tracker`) shows your cooldowns even with the wheel closed:
 - **Always show a spell:** tick **On the cooldown strip** on its slot in the Wheels tab. It stays on screen, dimmed with a swirl and countdown while cooling down, and green-bordered when ready.
