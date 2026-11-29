@@ -119,6 +119,8 @@ function AW.InitDB()
 	fill(ActionWheelsDB.minimap, { hide = false, angle = 215 })
 	ActionWheelsDB.launcher = ActionWheelsDB.launcher or {}
 	fill(ActionWheelsDB.launcher, { hide = true, locked = false })
+	if ActionWheelsDB.logOn == nil then ActionWheelsDB.logOn = true end -- the debug log records by itself (see Log.lua)
+	ActionWheelsDB.log = ActionWheelsDB.log or {}
 	ActionWheelsDB.tracker = ActionWheelsDB.tracker or {}
 	fill(ActionWheelsDB.tracker, { hide = false, locked = true, auto = true, threshold = 30, size = 36,
 		dir = "right", flash = true, sound = false, learned = {} })
@@ -377,12 +379,14 @@ AW.OnEvent = function(_, event, a1, a2, a3)
 		end
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		-- the settings window stays open but turns view-only (a banner shows, edits are refused)
+		AW.Log("--- combat start")
 		if AW.UpdateConfigCombat then AW.UpdateConfigCombat(true) end
 		if AW.CancelCapture then AW.CancelCapture() end
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		-- changes made during combat were held back; apply them now
 		if AW.pendingApply then AW.ApplyLayout() end
 		if AW.UpdateConfigCombat then AW.UpdateConfigCombat(false) end
+		AW.Log("--- combat end")
 	end
 end
 frame:SetScript("OnEvent", AW.OnEvent)
@@ -586,6 +590,19 @@ function AW.Slash(msg)
 		return done(true, "swapped slots " .. a .. " and " .. b)
 	elseif cmd == "open" then
 		AW.OpenWheel(rest)
+	elseif cmd == "log" then
+		local sub, arg = string.match(rest, "^(%S*)%s*(.-)$")
+		sub = string.lower(sub or "")
+		if sub == "on" then ActionWheelsDB.logOn = true; return AW.Print("log recording on")
+		elseif sub == "off" then ActionWheelsDB.logOn = false; return AW.Print("log recording off")
+		elseif sub == "clear" then AW.LogClear(); return AW.Print("log cleared")
+		elseif sub == "print" then
+			local lines = AW.LogLines()
+			local n = math.min(#lines, tonumber(arg) or 20)
+			for i = #lines - n + 1, #lines do AW.Print(lines[i]) end
+			return
+		end
+		AW.ShowLog()
 	elseif cmd == "tracker" then
 		local tr = ActionWheelsDB.tracker
 		if rest == "lock" or rest == "unlock" then

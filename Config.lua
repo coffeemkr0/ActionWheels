@@ -524,6 +524,12 @@ local function BuildSettingsTab(t)
 		end, nil, "info" },
 	}, 26)
 	B:Space(8)
+	B:Header("Troubleshooting")
+	B:Check("Keep a debug log (it records by itself)",
+		function() return ActionWheelsDB.logOn == true end,
+		function(v) ActionWheelsDB.logOn = v end)
+	B:Button("Open the log (copy it to share)", function() AW.ShowLog() end, 26, "info")
+	B:Space(8)
 	B:Header("Reset")
 	local reset
 	reset = B:Button("Restore the starter wheel", function()

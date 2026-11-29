@@ -56,3 +56,5 @@ function IsAltKeyDown() return _ALT end
 function GetBindingAction(key) return _BASE_BINDS[key] or "" end
 function ClearOverrideBindings(owner) _BINDS = {} end
 function SetOverrideBindingClick(owner, priority, key, button, mouse) _BINDS[key] = button end
+
+function date(fmt) return "12:00:00" end

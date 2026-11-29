@@ -92,6 +92,9 @@ function AW.TrackerTransition(entry, running, now)
 		local lasted = entry.runStart and (now - entry.runStart) or 0
 		entry.runStart = nil
 		entry.lastRunLength = lasted
+		AW.Log(string.format("strip: %s cooldown END after %.1fs%s -> %s", tostring(entry.name), lasted,
+			entry.expiry and string.format(" (expected %.1fs left)", entry.expiry - now) or "",
+			lasted >= MIN_COOLDOWN and "READY announced" or "ignored (too short)"))
 		if AW.debug then
 			AW.Print(string.format("cooldown strip: %s was on cooldown for %.1f s -> %s", tostring(entry.name), lasted,
 				lasted >= MIN_COOLDOWN and "ready" or "ignored (too short to be a real cooldown)"))
@@ -224,6 +227,7 @@ function AW.TrackerUpdate()
 			ic.cd:SetCooldown(0, 0)
 			ic.cdStart, ic.cdDur, ic.cdOwner, ic.flashT, ic.texNow = false, false, false, false, false
 			ic.flash:Hide()
+			AW.Log("strip: icon " .. i .. " changed from " .. tostring(ic.entry.name) .. " to " .. e.name)
 		end
 		ic.entry = e
 		local spec = { type = "spell", spell = e.name }
@@ -257,11 +261,22 @@ function AW.TrackerUpdate()
 			-- for a few updates. A cooldown that really was reset stays gone and is accepted then.
 			if e.wasRunning and e.expiry and now < e.expiry - 1.5 and (e.missTicks or 0) < HOLD_TICKS then
 				e.missTicks = (e.missTicks or 0) + 1
+				AW.Log(string.format("strip: %s reported no cooldown but %.1fs should remain: holding (%d/%d)", e.name, e.expiry - now, e.missTicks, HOLD_TICKS))
 				running = true
 			else
 				if ic.cdStart then ic.cd:SetCooldown(0, 0); ic.cdStart = false end
 				e.expiry = nil
 				running = false
+			end
+		end
+		if running ~= e.logRunning then
+			e.logRunning = running
+			if running then
+				local g = AW.GcdState()
+				AW.Log(string.format("strip: %s cooldown START %s | global cooldown %s", e.name,
+					st.cdSecret and ("(numbers hidden; swirl shown=" .. tostring(ic.cd:IsShown()) .. ")")
+						or (st.cdStart and string.format("start=%.2f dur=%.2f", st.cdStart, st.cdDur) or "(held)"),
+					g.secret and "(hidden)" or (g.start and string.format("start=%.2f dur=%.2f", g.start, g.dur) or "none")))
 			end
 		end
 		if AW.TrackerTransition(e, running, now) then AW.TrackerReady(ic) end
@@ -308,7 +323,17 @@ function AW.TrackerRefresh()
 	AW.trackerList = AW.TrackerCollect()
 	for _, e in ipairs(AW.trackerList) do -- keep the running / ready memory of spells that stay on the list
 		local o = old[e.name]
-		if o then e.wasRunning, e.lastRunning = o.wasRunning, o.lastRunning end
+		if o then -- a refresh must not forget a cooldown that is in progress (or it could not be announced later)
+			e.wasRunning, e.lastRunning = o.wasRunning, o.lastRunning
+			e.runStart, e.expiry, e.missTicks, e.logRunning, e.lastRunLength = o.runStart, o.expiry, o.missTicks, o.logRunning, o.lastRunLength
+		end
+	end
+	local names = {}
+	for _, e in ipairs(AW.trackerList) do names[#names + 1] = e.name .. (e.manual and "*" or "") end
+	local list = table.concat(names, ", ")
+	if list ~= AW.lastTrackedLog then
+		AW.lastTrackedLog = list
+		AW.Log("strip: tracking [" .. list .. "]   (* = ticked)")
 	end
 	Place()
 	AW.TrackerUpdate()

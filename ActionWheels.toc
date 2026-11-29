@@ -13,6 +13,7 @@ Wheel.lua
 Tracker.lua
 Keys.lua
 UI.lua
+Log.lua
 Share.lua
 Minimap.lua
 Config.lua

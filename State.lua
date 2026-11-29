@@ -354,6 +354,7 @@ function AW.OnCastSucceeded(spellId)
 		local ok, n = pcall(AW.SpellName, spellId)
 		if ok then name = n end
 	end
+	AW.Log("cast: " .. (name or "(spell id hidden)"))
 	-- a spell slice waiting to close (closeMode "success"): this cast confirms it
 	local w = AW.closeWatch
 	if w and GetTime() - w.t < 5 and (name == nil or name == w.name) then

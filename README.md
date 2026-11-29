@@ -103,6 +103,7 @@ Spells, items and macros are protected in combat, so every slice is a secure act
 | An action bar macro for a wheel opens the wrong one | `/click ActionWheelsOpen<n>` uses the wheel's position in the list; reordering or deleting wheels changes it. Press **Put on action bar** again |
 | **Put on action bar** says the macro list is full | Delete an unused macro, or type `/click ActionWheelsOpenLast` into a macro yourself |
 | A spell I expect is missing from the cooldown strip | Tick **On the cooldown strip** on its slot, or lower *Long means at least* in the Tracker tab. Spells with no reported cooldown length are only added after you have seen them cool down once |
+| Something went wrong in the middle of a fight and I can't type commands | ActionWheels keeps a log by itself. Afterwards type `/aw log`, press **Select all** and Ctrl+C, and paste it into an issue or a message. `/aw log clear` before a test run keeps it short |
 | I can't edit in combat | By design: the settings window opens in combat as a view-only window (browse and read, no changes). Editing unlocks when combat ends |
 | I want to start over | Settings > **Restore starter wheel** (or `/aw reset`) |
 | Something else looks wrong | `/aw debug` prints slice and click details; open an issue with what it prints |

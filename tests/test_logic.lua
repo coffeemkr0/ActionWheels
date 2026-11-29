@@ -1,6 +1,6 @@
 -- Run via tests/run_tests.py (Lua 5.1 through lupa). Run from the repo root.
 dofile("tests/wow_stubs.lua")
-for _, f in ipairs({ "Core", "Slots", "State", "Defaults", "Wheel", "Tracker", "Keys", "UI", "Share", "Minimap", "Config" }) do
+for _, f in ipairs({ "Core", "Slots", "State", "Defaults", "Wheel", "Tracker", "Keys", "UI", "Log", "Share", "Minimap", "Config" }) do
 	assert(loadfile(f .. ".lua"), f)()
 end
 local AW = ActionWheels
@@ -1593,6 +1593,83 @@ eq(entryA.wasRunning, true, "nor do three")
 AW.TrackerUpdate()
 eq(entryA.wasRunning, false, "but a cooldown that stays gone is accepted (it was reset)")
 GetSpellCooldown = savedCd2
+AW.Slash("reset")
+
+-- ===== the debug log =====
+AW.Slash("reset")
+eq(ActionWheelsDB.logOn, true, "the log records by default")
+AW.LogClear()
+AW.Log("first line")
+local L = AW.LogLines()
+eq(#L, 1, "a line is recorded"); eq(string.find(L[1], "first line", 1, true) ~= nil, true, "with its text")
+eq(string.find(L[1], "12:00:00", 1, true) ~= nil, true, "and the clock time")
+eq(string.find(L[1], "[C]", 1, true), nil, "no combat marker out of combat")
+_COMBAT = true
+AW.Log("in a fight")
+eq(string.find(AW.LogLines()[2], "[C] in a fight", 1, true) ~= nil, true, "the combat marker appears in combat")
+_COMBAT = false
+eq(ActionWheelsDB.log == L, true, "the log lives in the saved variables, so it survives /reload and logging out")
+AW.Slash("log off")
+AW.Log("should not be recorded")
+eq(#AW.LogLines(), 2, "nothing is recorded while logging is off")
+AW.Slash("log on")
+AW.Log("back on")
+eq(#AW.LogLines(), 3, "and it records again")
+-- trimming keeps the newest lines
+AW.LogClear()
+for i = 1, 700 do AW.Log("line " .. i) end
+local trimmed = AW.LogLines()
+eq(#trimmed <= 650, true, "the log is trimmed (" .. #trimmed .. " lines kept)")
+eq(string.find(trimmed[#trimmed], "line 700", 1, true) ~= nil, true, "the newest line is kept")
+eq(string.find(trimmed[1], "line 1 ", 1, true), nil, "the oldest are dropped")
+-- the window
+AW.ShowLog()
+eq(string.find(AW.LogText(), "line 700", 1, true) ~= nil, true, "the text for the window has the newest lines")
+AW.Slash("log print 3")
+AW.Slash("log clear")
+eq(#AW.LogLines(), 0, "/aw log clear empties it")
+eq(string.find(AW.LogText(), "empty", 1, true) ~= nil, true, "and the window says so")
+-- what gets logged
+AW.OnEvent(nil, "PLAYER_REGEN_DISABLED")
+AW.OnEvent(nil, "PLAYER_REGEN_ENABLED")
+local joined = table.concat(AW.LogLines(), "\n")
+eq(string.find(joined, "--- combat start", 1, true) ~= nil, true, "combat start is logged"); eq(string.find(joined, "--- combat end", 1, true) ~= nil, true, "and combat end")
+GetSpellInfo = function() return "Aimed Shot" end
+AW.OnCastSucceeded(19434)
+eq(string.find(table.concat(AW.LogLines(), "\n"), "cast: Aimed Shot", 1, true) ~= nil, true, "casts are logged")
+AW.OnCastSucceeded(nil)
+eq(string.find(table.concat(AW.LogLines(), "\n"), "cast: (spell id hidden)", 1, true) ~= nil, true, "and casts whose id is hidden")
+GetSpellInfo = nil
+-- the strip logs its decisions
+AW.LogClear()
+AW.Slash("reset")
+local savedCd3 = GetSpellCooldown
+local cdA = nil -- no cooldown yet
+GetSpellCooldown = function(x) if x == "Spell A" and cdA then return cdA[1], cdA[2], 1 end return 0, 0, 0 end
+AW.P().wheels.main.items[1] = { type = "spell", spell = "Spell A", track = true }
+AW.TrackerRefresh()
+local lg = table.concat(AW.LogLines(), "\n")
+eq(string.find(lg, "tracking [Spell A*]", 1, true) ~= nil, true, "the tracked list is logged")
+cdA = { 1000, 120 } -- now Spell A goes on a 2 minute cooldown (it started "now": the stub clock reads 1000)
+AW.TrackerUpdate()
+lg = table.concat(AW.LogLines(), "\n")
+eq(string.find(lg, "Spell A cooldown START start=1000.00 dur=120.00", 1, true) ~= nil, true, "a cooldown starting is logged with its numbers")
+eq(string.find(lg, "global cooldown", 1, true) ~= nil, true, "together with the global cooldown the game reported")
+-- a refresh in the middle of a cooldown must not make its end look too short
+local ea
+for _, e in ipairs(AW.trackerList) do if e.name == "Spell A" then ea = e end end
+ea.runStart = GetTime() - 60
+AW.TrackerRefresh()
+local eb
+for _, e in ipairs(AW.trackerList) do if e.name == "Spell A" then eb = e end end
+eq(eb ~= ea, true, "a refresh makes new entries")
+eq(eb.runStart, ea.runStart, "that remember when the cooldown started"); eq(eb.expiry, ea.expiry, "and when it should end")
+cdA = nil
+for _ = 1, 5 do AW.TrackerUpdate() end
+lg = table.concat(AW.LogLines(), "\n")
+eq(string.find(lg, "holding (1/3)", 1, true) ~= nil, true, "a cooldown that vanishes early is held, and logged")
+eq(string.find(lg, "READY announced", 1, true) ~= nil, true, "a real end after a refresh is still announced")
+GetSpellCooldown = savedCd3
 AW.Slash("reset")
 
 -- the refresh loop runs on shown pages without errors
