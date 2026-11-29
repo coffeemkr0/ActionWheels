@@ -89,7 +89,7 @@ Open the editor (`/aw` or the minimap button). The **Wheels** tab has three pane
 | `/aw minimap`, `/aw keys`, `/aw reset` | Minimap button, key bindings, restore the starter wheel |
 
 ## How combat works
-Spells, items and macros are protected in combat, so every slice is a secure action button and the key binding is a secure click handler. Opening, closing, switching wheels and running slices all work in combat. **Editing is locked in combat**: the editor closes when combat starts and changes made by command wait until combat ends.
+Spells, items and macros are protected in combat, so every slice is a secure action button and the key binding is a secure click handler. Opening, closing, switching wheels and running slices all work in combat. **Editing is locked in combat**, but you can still *open and read* the settings window: in combat it turns view-only (a banner says so and the contents dim a little). You can browse wheels and slots and read every setting; changes are refused until combat ends. Changes made by command wait until combat ends.
 
 ## Troubleshooting
 | Problem | Try this |
@@ -103,7 +103,7 @@ Spells, items and macros are protected in combat, so every slice is a secure act
 | An action bar macro for a wheel opens the wrong one | `/click ActionWheelsOpen<n>` uses the wheel's position in the list; reordering or deleting wheels changes it. Press **Put on action bar** again |
 | **Put on action bar** says the macro list is full | Delete an unused macro, or type `/click ActionWheelsOpenLast` into a macro yourself |
 | A spell I expect is missing from the cooldown strip | Tick **On the cooldown strip** on its slot, or lower *Long means at least* in the Tracker tab. Spells with no reported cooldown length are only added after you have seen them cool down once |
-| I can't edit in combat | By design: editing and the settings window are locked in combat |
+| I can't edit in combat | By design: the settings window opens in combat as a view-only window (browse and read, no changes). Editing unlocks when combat ends |
 | I want to start over | Settings > **Restore starter wheel** (or `/aw reset`) |
 | Something else looks wrong | `/aw debug` prints slice and click details; open an issue with what it prints |
 

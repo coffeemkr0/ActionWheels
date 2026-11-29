@@ -16,13 +16,16 @@ local formKind = "spell"
 local pendingImport
 
 local function S() return AW.P().settings end
+local viewId -- in combat the wheel list can still be browsed: the wheel being looked at (p.current is untouched)
+
 local function Locked()
-	if AW.InCombat() then AW.Print("Editing is locked during combat.") return true end
+	if AW.InCombat() then AW.LockedMessage() return true end
 	return false
 end
 local function Cur()
 	local p = AW.P()
-	return p, p.current, p.wheels[p.current]
+	local id = (viewId and p.wheels[viewId]) and viewId or p.current
+	return p, id, p.wheels[id]
 end
 local function EscapeNewlines(s) return (string.gsub(s or "", "\n", "\\n")) end
 local function UnescapeNewlines(s) return (string.gsub(s or "", "\\n", "\n")) end
@@ -230,10 +233,16 @@ local function BuildWheelsTab(t)
 	frame.wheelRows = {}
 	for i = 1, AW.MAXWHEELS do
 		frame.wheelRows[i] = L:Button("", function()
-			if Locked() then return end
 			local p = AW.P()
 			local id = p.order[i]
 			if not id then return end
+			if AW.InCombat() then -- view-only: look at the wheel without changing which one is selected
+				viewId = id
+				sel = 1
+				RefreshWheels()
+				return
+			end
+			viewId = nil
 			p.current = id
 			AW.ApplyLayout()
 			sel = 1
@@ -442,11 +451,15 @@ end
 
 -- Open the editor on a given slot (the wheel's right-click menu uses this).
 function AW.EditSlot(wheelId, idx)
-	if AW.InCombat() then AW.Print("Editing is locked during combat.") return end
 	local p = AW.P()
 	if not p.wheels[wheelId] then return end
-	p.current = wheelId
-	AW.ApplyLayout()
+	if AW.InCombat() then
+		viewId = wheelId -- view-only in combat
+	else
+		viewId = nil
+		p.current = wheelId
+		AW.ApplyLayout()
+	end
 	if not frame then AW.BuildConfig() end
 	sel = idx
 	RefreshWheels()
@@ -542,8 +555,9 @@ local function BuildLookTab(t)
 	A:Slider("Whole wheel scale", 0.6, 2, 0.05, function() return S().scale end, function(v) if Locked() then return false end S().scale = v; AW.ApplyLayout() end, "%.2f")
 	A:Slider("Text size", 0.7, 2.5, 0.1, function() return S().fontScale end, function(v) if Locked() then return false end S().fontScale = v; AW.ApplyLayout() end, "%.1f")
 	A:Slider("Centre controls size", 0.8, 2.5, 0.1, function() return S().hubScale end, function(v) if Locked() then return false end S().hubScale = v; AW.ApplyLayout() end, "%.1f")
-	A:Slider("Settings window size", 0.8, 1.5, 0.05, function() return ActionWheelsDB.uiScale or 1 end,
+	local winSize = A:Slider("Settings window size", 0.8, 1.5, 0.05, function() return ActionWheelsDB.uiScale or 1 end,
 		function(v) ActionWheelsDB.uiScale = v; if frame then frame:SetScale(v) end end, "%.2f")
+	winSize.allowCombat = true -- only changes this window, so it stays adjustable in combat
 	A:Note("The ring grows by itself when the buttons need more room.", 11)
 
 	local B = UI.Stack(t, "look", 412, 0, 380, TAB_W, TAB_H)
@@ -577,7 +591,7 @@ local function BuildTrackerTab(t)
 	B:Check("Flash an icon when it is ready", function() return TR().flash end, function(v) TR().flash = v end)
 	B:Check("Play a sound when it is ready", function() return TR().sound end, function(v) TR().sound = v end)
 	B:Check("Unlock to move (shows a blue box to drag)", function() return not TR().locked end, function(v) TR().locked = not v; AW.TrackerRefresh() end)
-	B:Button("Reset position", function() AW.TrackerResetPosition() end, 26, "warn")
+	B:Button("Reset position", function() if Locked() then return end AW.TrackerResetPosition() end, 26, "warn")
 	B:Note("Shift + drag any icon moves it even when locked.", 11)
 	B:Space(6)
 	B:Note("To always show a spell, tick \"On the cooldown strip\" on its slot in the Wheels tab. Spells with long cooldowns also appear while they cool down and for a few seconds after. Items are not tracked yet.", 11)
@@ -697,6 +711,43 @@ local function Build()
 		builders[i](t)
 	end
 	UI.Record("window", "tab area", TAB_X, TAB_Y, TAB_W, TAB_H, WIN_W, WIN_H)
+
+	-- view-only in combat: a banner in the header, and a light dim over the contents (it does not
+	-- take the mouse, so wheels and slots can still be browsed)
+	frame.banner = UI.Text(frame, "IN COMBAT: view only. Editing unlocks when combat ends.", 12, { 1, 0.78, 0.3 }, 430, "RIGHT")
+	frame.banner:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -52, -17)
+	frame.banner:Hide()
+	UI.Record("window", "combat banner", WIN_W - 52 - 430, 17, 430, 14, WIN_W, WIN_H)
+	frame.dim = CreateFrame("Frame", nil, frame)
+	frame.dim:SetPoint("TOPLEFT", frame, "TOPLEFT", TAB_X, -TAB_Y)
+	frame.dim:SetWidth(TAB_W)
+	frame.dim:SetHeight(TAB_H)
+	frame.dim:SetFrameLevel(frame:GetFrameLevel() + 60)
+	frame.dim:EnableMouse(false)
+	frame.dim.tex = frame.dim:CreateTexture(nil, "OVERLAY")
+	frame.dim.tex:SetAllPoints(frame.dim)
+	frame.dim.tex:SetTexture(WHITE)
+	frame.dim.tex:SetVertexColor(0, 0, 0, 0.18)
+	frame.dim:Hide()
+end
+
+-- The settings window can be opened in combat, as a view-only window: a banner says so, the contents
+-- are dimmed a little, and every change is refused until combat ends (see readOnly in UI.lua).
+function AW.UpdateConfigCombat(inCombat)
+	if inCombat == nil then inCombat = AW.InCombat() end
+	if inCombat then
+		for _, e in ipairs(UI.edits) do -- take the cursor out of any text box
+			e.blocked = true
+			e:ClearFocus()
+			e.blocked = false
+		end
+	else
+		viewId = nil -- back to the wheel that is really selected
+	end
+	if frame then
+		if inCombat then frame.banner:Show(); frame.dim:Show() else frame.banner:Hide(); frame.dim:Hide() end
+		if frame:IsShown() then RefreshWheels() end
+	end
 end
 
 AW.BuildConfig = function() Build() end
@@ -714,9 +765,10 @@ function AW.HideConfig()
 end
 
 function AW.ShowConfig()
-	if AW.InCombat() then AW.Print("Settings are locked during combat.") return end
 	if not frame then Build() end
 	if frame:IsShown() then frame:Hide() return end
+	if not AW.InCombat() then viewId = nil end
+	AW.UpdateConfigCombat()
 	RefreshWheels()
 	SelectTab(1)
 	frame:Show()

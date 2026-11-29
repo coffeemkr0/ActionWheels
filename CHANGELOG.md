@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **The settings window can be opened in combat.** It is view-only there: a banner in the header says so, the contents dim a little, and every change (settings, slots, wheels, keys, imports) is refused until combat ends, with one short message instead of one per click. You can still switch tabs, browse the wheel list, click slots to read them, change the window size, and use Export. The window no longer closes when combat starts, and right-click > *Edit slot...* on the wheel opens it on that slot (view-only in combat).
 - **Settings window overhaul.** A bigger window (820 x 580, and a *Settings window size* slider in the Look tab) with a flat dark style replacing the default game buttons and boxes.
   - **Wheels tab is now three panes:** the list of wheels on the left (click to select; New, Copy, Delete, Move up / down, plus the selected wheel's name, *Opens first when*, on-screen button, key and *To action bar*), a big wheel preview in the middle (click a slot to edit it, drop spells, items and macros on it, change the slot count), and the slot editor on the right (type, value, label, icon, border colour, cooldown strip, Save / Clear, Swap, key).
   - **Settings, Look, Tracker and Share** are rebuilt as clean two-column pages with headed sections and consistent spacing; nothing shares a row any more.

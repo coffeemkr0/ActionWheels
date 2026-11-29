@@ -31,6 +31,14 @@ UI.loading = false   -- true while refreshers re-read values: widget callbacks s
 UI.refreshers = {}   -- functions that re-read their value
 UI.rects = {}        -- layout registry (for UI.CheckLayout)
 
+UI.edits = {}        -- every text box, so combat can take the cursor out of them
+
+-- In combat the settings window is view-only: Check, Cycle, Slider and Edit refuse changes (unless a
+-- control sets allowCombat), so editing can't touch the layout while it is locked.
+local function readOnly(widget)
+	return AW.InCombat() and not widget.allowCombat
+end
+
 function UI.Refresh()
 	local was = UI.loading
 	UI.loading = true
@@ -218,6 +226,7 @@ function UI.Check(parent, label, get, set, w)
 	c:SetWidth(w)
 	c:SetHeight(22)
 	c.checked = false
+	c.allowCombat = false
 	c.box = c:CreateTexture(nil, "BACKGROUND")
 	c.box:SetWidth(16)
 	c.box:SetHeight(16)
@@ -251,6 +260,7 @@ function UI.Check(parent, label, get, set, w)
 	function c:GetChecked() return self.checked end
 	c:SetScript("OnClick", function(self)
 		if UI.loading then return end
+		if readOnly(self) then AW.LockedMessage() return end
 		local v = not self.checked
 		if set(v) == false then return end -- refused (for example: in combat)
 		self:SetChecked(v)
@@ -268,8 +278,10 @@ function UI.Cycle(parent, options, get, set, w)
 		return 1
 	end
 	local b = UI.Button(parent, "", w, 24, nil)
+	b.allowCombat = false
 	b:SetScript("OnClick", function(self, mouse)
 		if UI.loading then return end
+		if readOnly(self) then AW.LockedMessage() return end
 		local n, i = #options, idx()
 		i = (mouse == "RightButton") and ((i - 2) % n) + 1 or (i % n) + 1
 		if set(options[i][1]) == false then return end
@@ -297,7 +309,19 @@ function UI.Edit(parent, w, h, onCommit, onCancel)
 	e.bg:SetVertexColor(C.field[1], C.field[2], C.field[3], 1)
 	e.border = AW.SquareBorder(e, "BORDER", 1)
 	e.border:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
-	e:SetScript("OnEditFocusGained", function() e.border:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1) end)
+	e.blocked = false
+	e.allowCombat = false
+	UI.edits[#UI.edits + 1] = e
+	e:SetScript("OnEditFocusGained", function()
+		if readOnly(e) then -- view-only in combat: no typing
+			e.blocked = true
+			e:ClearFocus()
+			e.blocked = false
+			AW.LockedMessage()
+			return
+		end
+		e.border:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1)
+	end)
 	e:SetScript("OnEscapePressed", function()
 		e.cancelled = true
 		e:ClearFocus()
@@ -305,6 +329,7 @@ function UI.Edit(parent, w, h, onCommit, onCancel)
 	e:SetScript("OnEnterPressed", function() e:ClearFocus() end) -- leaving the box commits it
 	e:SetScript("OnEditFocusLost", function()
 		e.border:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
+		if e.blocked then return end -- the cursor was taken away (combat): nothing to commit
 		if e.cancelled then
 			e.cancelled = false
 			if onCancel then onCancel() end
@@ -321,6 +346,7 @@ function UI.Slider(parent, min, max, step, get, set, onText, w)
 	s:SetWidth(w)
 	s:SetHeight(16)
 	s:EnableMouse(true)
+	s.allowCombat = false
 	s:SetOrientation("HORIZONTAL")
 	s:SetMinMaxValues(min, max)
 	s:SetValueStep(step)
@@ -341,6 +367,14 @@ function UI.Slider(parent, min, max, step, get, set, onText, w)
 	s:SetScript("OnValueChanged", function(_, v)
 		if onText then onText(v) end
 		if UI.loading then return end
+		if readOnly(s) then -- put the slider back
+			local was = UI.loading
+			UI.loading = true
+			s:SetValue(get())
+			UI.loading = was
+			AW.LockedMessage()
+			return
+		end
 		if set(v) == false then s:SetValue(get()) end
 	end)
 	s.refresh = function() s:SetValue(get()); if onText then onText(get()) end end

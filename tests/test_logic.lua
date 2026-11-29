@@ -1354,6 +1354,76 @@ local function ringGap(n, size, r) return 2 * r * math.sin(math.pi / n) - size e
 eq(ringGap(12, 50, 118) > 0, true, "12 preview slots do not touch")
 AW.HideConfig()
 
+-- ===== view-only settings window in combat =====
+AW.Slash("reset")
+AW.Slash("wheel new Other")
+AW.Slash("wheel select main")
+AW.HideConfig()
+AW.ShowConfig()
+local vf = AW.ConfigFrame()
+local p0 = AW.P()
+-- out of combat everything works
+local calls = 0
+local chk = AW.UI.Check(UIParent, "x", function() return false end, function(v) calls = calls + 1 end, 100)
+chk._OnClick(chk)
+eq(calls, 1, "out of combat a checkbox changes its setting")
+-- going into combat
+_COMBAT = true
+AW.OnEvent(nil, "PLAYER_REGEN_DISABLED")
+eq(AW.ConfigShown(), true, "still open")
+eq(vf.banner:IsShown(), true, "the view-only banner is shown"); eq(vf.dim:IsShown(), true, "and the contents are dimmed")
+chk._OnClick(chk)
+eq(calls, 1, "a checkbox refuses changes in combat")
+local cyc = 0
+local cy = AW.UI.Cycle(UIParent, { { "a", "A" }, { "b", "B" } }, function() return "a" end, function(v) cyc = cyc + 1 end, 100)
+cy._OnClick(cy, "LeftButton")
+eq(cyc, 0, "a cycle button refuses changes in combat")
+local slid, slget = 0, 5
+local sl = AW.UI.Slider(UIParent, 0, 10, 1, function() return slget end, function(v) slid = slid + 1 end, nil, 100)
+sl._OnValueChanged(sl, 7)
+eq(slid, 0, "a slider refuses changes in combat")
+local ed = AW.UI.Edit(UIParent, 100, 24, function(txt) calls = calls + 100 end)
+ed.ClearFocus = function() ed._OnEditFocusLost() end -- like the game: clearing focus fires "focus lost"
+ed._OnEditFocusGained()
+eq(calls, 1, "a text box cannot be typed in during combat (nothing committed)")
+_COMBAT = false
+ed._OnEditFocusLost()
+eq(calls, 101, "out of combat, leaving a text box commits it")
+calls = calls - 100
+_COMBAT = true
+-- the window-size slider is the exception: it only changes the window
+local allowed = AW.UI.Slider(UIParent, 0, 10, 1, function() return 5 end, function(v) slid = slid + 1 end, nil, 100)
+allowed.allowCombat = true
+allowed._OnValueChanged(allowed, 7)
+eq(slid, 1, "a control marked allowCombat still works")
+-- data edits are refused
+local before = p0.wheels.main.name
+vf.wheelName:SetText("Renamed in combat")
+vf.wheelName._OnEditFocusLost()
+eq(p0.wheels.main.name, before, "renaming a wheel is refused in combat")
+vf.slotKeyBtn._OnClick(vf.slotKeyBtn, "LeftButton")
+-- but wheels can be browsed without changing the real selection
+local cur = p0.current
+vf.wheelRows[2]._OnClick(vf.wheelRows[2], "LeftButton")
+eq(p0.current, cur, "browsing a wheel in combat does not change the selected wheel")
+eq(vf.hubName:GetText(), p0.wheels[p0.order[2]].name, "but the window shows that wheel")
+vf.ring = vf.ring
+AW.EditSlot("main", 2)
+eq(AW.ConfigShown(), true, "Edit slot from the wheel works in combat (view-only)")
+eq(p0.current, cur, "and leaves the selected wheel alone")
+-- combat ends
+_COMBAT = false
+AW.OnEvent(nil, "PLAYER_REGEN_ENABLED")
+eq(vf.banner:IsShown(), false, "the banner goes away"); eq(vf.dim:IsShown(), false, "and the dim")
+eq(vf.hubName:GetText(), p0.wheels[p0.current].name, "the window is back on the real selected wheel")
+chk._OnClick(chk)
+eq(calls, 2, "editing works again")
+vf.wheelName:SetText("Renamed after combat")
+vf.wheelName._OnEditFocusLost()
+eq(p0.wheels[p0.current].name, "Renamed after combat", "renaming works again")
+AW.HideConfig()
+AW.Slash("reset")
+
 -- the refresh loop runs on shown pages without errors
 AW.Slash("reset")
 AW.Slash("set 1 spell Aimed Shot")
@@ -1472,12 +1542,15 @@ AW.SetCharProfile(false)
 AW.ShowConfig()
 eq(AW.ConfigShown(), true, "settings window opens")
 AW.RefreshConfig()
-AW.OnEvent(nil, "PLAYER_REGEN_DISABLED")
-eq(AW.ConfigShown(), false, "settings window closes when combat starts")
 _COMBAT = true
+AW.OnEvent(nil, "PLAYER_REGEN_DISABLED")
+eq(AW.ConfigShown(), true, "the settings window stays open when combat starts (view-only)")
+AW.HideConfig()
 AW.ShowConfig()
-eq(AW.ConfigShown(), false, "settings window refuses to open in combat")
+eq(AW.ConfigShown(), true, "and can be opened in combat")
+AW.HideConfig()
 _COMBAT = false
+AW.OnEvent(nil, "PLAYER_REGEN_ENABLED")
 AW.Slash("minimap")
 eq(ActionWheelsDB.minimap.hide, true, "minimap toggled off")
 AW.Slash("minimap")

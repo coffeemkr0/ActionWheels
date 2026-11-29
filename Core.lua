@@ -50,6 +50,17 @@ function AW.After(delay, fn)
 	end
 end
 
+-- "Editing is locked during combat": said at most once every few seconds, so a view-only window
+-- doesn't repeat it on every click.
+local lastLockedMsg = 0
+function AW.LockedMessage()
+	local now = GetTime()
+	if now - lastLockedMsg > 3 then
+		lastLockedMsg = now
+		AW.Print("In combat the settings window is view-only. Editing unlocks when combat ends.")
+	end
+end
+
 function AW.InCombat()
 	if InCombatLockdown and InCombatLockdown() then return true end
 	return UnitAffectingCombat and UnitAffectingCombat("player") and true or false
@@ -200,6 +211,7 @@ end
 -- Key bindings and the settings window
 ---------------------------------------------------------------------------
 function AW.OpenKeyBindings()
+	if AW.InCombat() then AW.Print("The game's key bindings can't be opened during combat.") return end
 	if AW.HideConfig then AW.HideConfig() end -- our window would sit on top of it
 	local function try(fn) return (pcall(fn)) end
 	if Settings and Settings.OpenToCategory and Settings.KEYBINDINGS_CATEGORY_ID then
@@ -364,11 +376,13 @@ AW.OnEvent = function(_, event, a1, a2, a3)
 			end
 		end
 	elseif event == "PLAYER_REGEN_DISABLED" then
-		if AW.HideConfig then AW.HideConfig() end -- editing is locked in combat
+		-- the settings window stays open but turns view-only (a banner shows, edits are refused)
+		if AW.UpdateConfigCombat then AW.UpdateConfigCombat(true) end
 		if AW.CancelCapture then AW.CancelCapture() end
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		-- changes made during combat were held back; apply them now
 		if AW.pendingApply then AW.ApplyLayout() end
+		if AW.UpdateConfigCombat then AW.UpdateConfigCombat(false) end
 	end
 end
 frame:SetScript("OnEvent", AW.OnEvent)
