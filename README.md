@@ -60,14 +60,14 @@ A macro slot whose text starts with `#showtooltip Aimed Shot` (or just `#showtoo
 
 ## Setting up slots
 Open the editor (`/aw` or the minimap button). The **Wheels** tab has three panes: your wheels on the left (select, add, copy, delete, reorder, and the selected wheel's name, auto condition, on-screen button and key), a wheel preview in the middle, and the slot editor on the right. The window size is adjustable under **Look**. In the Wheels tab:
-- **Drag a spell** from your spellbook, an **item** from your bags or a **macro** onto a slot in the ring. This also works on the real wheel while it is open.
+- **Drag a spell** from your spellbook, an **item** from your bags, a **macro** or a **mount** from the mount journal onto a slot in the ring. This also works on the real wheel while it is open.
 - An item slot is about the item, not one stack: it uses whichever stack of that item is in your bags, shows the **total** count across all stacks, and keeps working when one stack runs out.
 - Or click a slot and fill in the form: type (Spell / Item / Macro / Pet / Wheel), value, optional label and icon (press **Pick...** next to Icon to choose from the game's icons: page through them, search, filter Spells / Items).
 - Use **New / Delete / Copy wheel**, **Move <  >** (reorders wheels), the `<` `>` picker and the `-` `+` buttons to manage wheels and their size (4 to 12 slots, up to 8 wheels). Reordering changes the paging order and the numbers in `/click ActionWheelsOpen2` macros.
 - Each slot also has a **Border colour** and **Swap <  >** buttons (swap with the previous / next slot).
 - **Opens first when:** a macro condition such as `[mounted]`, `[combat]` or `[stance:1]` makes that wheel open first while it holds. Otherwise the wheel you are editing opens first.
 
-**Look** tab: button size, ring radius, wheel scale, text size, centre-controls size and sounds, with a live preview of your wheel that follows the sliders (click a slider bar to jump to a value, or use its - and + buttons). **Settings** tab: open behaviour and position, button size, ring radius, wheel scale, the minimap button, separate wheels for this character, key bindings, restore the starter wheel. **Share** tab: export one or all wheels as text and import them (macros from an import are shown to you first).
+**Look** tab: button size, ring radius, wheel scale, text size, centre-controls size, the settings window size, tooltips, the global cooldown on spell slots and sounds, with a live preview of your wheel that follows the sliders (click a slider bar to jump to a value, or use its - and + buttons). **Settings** tab: how the key behaves (press, hold or auto), where wheels open, which wheel the key opens, what happens after clicking a spell, mouse-wheel switching, the minimap button, separate wheels for this character, the on-screen buttons, the debug log, and restoring the starter wheel. **Tracker** tab: the cooldown strip. **Share** tab: export one or all wheels as text and import them (macros from an import are shown to you first).
 
 ### Slash commands
 | Command | Does |
