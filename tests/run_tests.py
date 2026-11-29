@@ -3,8 +3,9 @@ import subprocess
 import sys
 from lupa.lua51 import LuaRuntime
 
-if subprocess.call([sys.executable, "tests/check_defined.py"]) != 0:
-    sys.exit(1)
+for check in ("tests/check_defined.py", "tests/check_docs.py"):
+    if subprocess.call([sys.executable, check]) != 0:
+        sys.exit(1)
 
 lua = LuaRuntime(unpack_returned_tuples=True)
 try:
