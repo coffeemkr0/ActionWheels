@@ -1499,6 +1499,21 @@ AW.RefreshConfig()
 eq(lp.state.n, 12, "slot count follows the wheel"); eq(lp.slots[12]:IsShown(), true, "12 slots shown")
 eq(lp.state.radius >= 1.15 * 56 / (2 * math.sin(math.pi / 12)), true, "the ring grows to fit 12 slots, like the real wheel")
 AW.P().wheels.main.slots = 8
+-- the sample count appears on opposite slots, so the ring looks balanced
+AW.RefreshConfig()
+eq(lp.slots[1].count:GetText(), "3", "the sample count is on the top slot")
+eq(lp.slots[5].count:GetText(), "3", "and on the slot opposite it (8 slots)")
+eq(lp.slots[2].count:GetText(), "", "and nowhere else"); eq(lp.slots[6].count:GetText(), "", "")
+AW.P().wheels.main.slots = 7
+AW.RefreshConfig()
+eq(lp.slots[1].count:GetText(), "3", "with an odd slot count there is no opposite slot...")
+local others = 0
+for i = 2, 7 do if lp.slots[i].count:GetText() == "3" then others = others + 1 end end
+eq(others, 0, "...so only the top slot has it")
+AW.P().wheels.main.slots = 8
+AW.RefreshConfig()
+-- the hub text belongs to the same frame as the disc, so it draws above it
+eq(lp.name:GetText(), AW.P().wheels.main.name, "the hub shows the wheel's name")
 -- same geometry as the real wheel
 AW.ApplyLayout()
 local real = _G.ActionWheelsP1S2

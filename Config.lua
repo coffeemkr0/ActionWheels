@@ -574,17 +574,17 @@ RefreshLookPreview = function()
 	pv.name:SetWidth(84 * hs * f)
 	pv.name:SetText(def.name)
 	pv.name:ClearAllPoints()
-	pv.name:SetPoint("CENTER", pv.center, "CENTER", 0, 20 * hs * f)
+	pv.name:SetPoint("CENTER", pv.center, "CENTER", 0, 16 * hs * f)
 	font(pv.num, 10 * fs * f)
 	pv.num:SetText("1/" .. #AW.P().order)
 	pv.num:ClearAllPoints()
-	pv.num:SetPoint("CENTER", pv.center, "CENTER", 0, -8 * hs * f)
+	pv.num:SetPoint("CENTER", pv.center, "CENTER", 0, -10 * hs * f)
 	for i, side in ipairs({ -1, 1 }) do
 		local a = pv.arrows[i]
 		a:SetWidth(22 * hs * f)
 		a:SetHeight(18 * hs * f)
 		a:ClearAllPoints()
-		a:SetPoint("CENTER", pv.center, "CENTER", side * 26 * hs * f, -8 * hs * f)
+		a:SetPoint("CENTER", pv.center, "CENTER", side * 26 * hs * f, -10 * hs * f)
 		font(a.t, 12 * fs * f)
 	end
 	-- the slots
@@ -605,7 +605,9 @@ RefreshLookPreview = function()
 			local cr, cg, cb = AW.SlotColor(slot)
 			if cr then b.border:SetVertexColor(cr, cg, cb, 1) else b.border:SetVertexColor(0.4, 0.45, 0.55, 1) end
 			font(b.count, 14 * fs * f)
-			b.count:SetText(i == 1 and "3" or "") -- a sample item count, to show the text size
+			-- a sample item count shows the text size; on two opposite slots, so the ring looks balanced
+			local sample = (i == 1) or (n % 2 == 0 and i == n / 2 + 1)
+			b.count:SetText(sample and "3" or "")
 			b:Show()
 		else
 			b:Hide()
@@ -634,8 +636,10 @@ local function BuildLookPreview(t, x, y, w, h)
 	pv.hub:SetTexture("Interface\\AddOns\\ActionWheels\\Textures\\Circle")
 	pv.hub:SetVertexColor(0.04, 0.04, 0.08, 0.95)
 	pv.hub:SetPoint("CENTER", pv.center, "CENTER", 0, 0)
-	pv.name = UI.Text(panel, "", 12, C.gold, nil, "CENTER")
-	pv.num = UI.Text(panel, "", 10, C.muted, nil, "CENTER")
+	-- the hub's text lives on the same frame as the hub disc, drawn above it (text on the panel would
+	-- sit underneath the disc, because the disc belongs to a child frame)
+	pv.name = UI.Text(pv.center, "", 12, C.gold, nil, "CENTER")
+	pv.num = UI.Text(pv.center, "", 10, C.muted, nil, "CENTER")
 	for i = 1, 2 do
 		local a = CreateFrame("Frame", nil, panel)
 		a.bg = a:CreateTexture(nil, "BACKGROUND")
