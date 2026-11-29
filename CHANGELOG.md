@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Fix: bandages (and other items that need a target) always landed on you.** A slot that uses such an item now uses it on your current target when that is a living friendly unit, such as your pet, the way a click from your bags does; with no friendly target it behaves as before.
+
 ## 1.1.0
 New in this release: keys for single slots and whole wheels, the global cooldown on spell slots, a redesigned settings window, and a few quality-of-life changes.
 

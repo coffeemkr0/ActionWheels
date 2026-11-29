@@ -1522,6 +1522,22 @@ eq(math.floor(lp.state.radius), 105, "the preview radius matches the radius the 
 AW.HideConfig()
 AW.Slash("reset")
 
+-- items that need a target (bandages) go to a friendly target such as the pet
+local rangeOf = { [2581] = true, [6948] = false }
+C_Item = { ItemHasRange = function(id) return rangeOf[id] end }
+local band = AW.SecureAttributes({ type = "item", item = "Heavy Linen Bandage", itemID = 2581 }, nil, "success")
+eq(band.macrotext, "/use [@target,help,nodead] Heavy Linen Bandage; Heavy Linen Bandage\n/click ActionWheelsClose", "a bandage is used on a living friendly target (the pet), else as before")
+local stone = AW.SecureAttributes({ type = "item", item = "Hearthstone", itemID = 6948 }, nil, "success")
+eq(stone.macrotext, "/use Hearthstone\n/click ActionWheelsClose", "an item with no range is used as before")
+local unk = AW.SecureAttributes({ type = "item", item = "Mystery", itemID = 1 }, nil, "never")
+eq(unk.macrotext, "/use Mystery", "an item the game gives no range answer for is used as before")
+C_Item = nil
+ItemHasRange = function(id) return id == 2581 end
+AW.ItemNeedsTarget(0) -- (the cache is per id)
+eq(AW.SecureAttributes({ type = "item", item = "Bandage Two", itemID = 777 }, nil, "never").macrotext, "/use Bandage Two", "the classic global ItemHasRange is understood too")
+ItemHasRange = nil
+eq(AW.ItemNeedsTarget(nil), false, "no item, no target needed")
+
 -- the refresh loop runs on shown pages without errors
 AW.Slash("reset")
 AW.Slash("set 1 spell Aimed Shot")

@@ -77,12 +77,33 @@ end
 AW.CLOSE_LINE = "/click ActionWheelsClose"
 -- closeMode: "click" (close after every click), "success" (default: a spell slice stays open until
 -- the cast succeeds, so you can keep clicking it; everything else closes on click) or "never".
+-- Does this item need a target (a bandage heals "target")? The game says so by giving it a range.
+-- Cached per item id; the answer never changes.
+local needsTarget = {}
+function AW.ItemNeedsTarget(id)
+	if not id then return false end
+	if needsTarget[id] ~= nil then return needsTarget[id] end
+	local r
+	if C_Item and C_Item.ItemHasRange then r = C_Item.ItemHasRange(id)
+	elseif ItemHasRange then r = ItemHasRange(id) end
+	if r == nil then return false end -- API missing: don't cache, behave as before
+	needsTarget[id] = r and true or false
+	return needsTarget[id]
+end
+
 function AW.SecureAttributes(slot, goPage, closeMode)
 	if goPage then return { type = "macro", macrotext = "/click ActionWheelsGo" .. goPage } end
 	local a = AW.SlotAttributes(slot)
 	local body
 	if a.type == "spell" then body = "/cast " .. a.spell
-	elseif a.type == "item" then body = "/use " .. a.item
+	elseif a.type == "item" then
+		body = "/use " .. a.item
+		-- An item that needs a target (a bandage) is used on your current target when that is a living
+		-- friendly unit, such as your pet, as a click from your bags does; otherwise as before. Plain
+		-- "/use Name" from a secure macro was always landing on the player.
+		if AW.ItemNeedsTarget(AW.ItemIdOf(slot)) then
+			body = "/use [@target,help,nodead] " .. a.item .. "; " .. a.item
+		end
 	elseif a.type == "macro" then body = a.macrotext end
 	if not body then return {} end
 	local close = true
