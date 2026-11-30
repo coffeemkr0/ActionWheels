@@ -188,6 +188,7 @@ AW.SOUND_LEVELS = { 20, 40, 60, 80, 100 } -- volume steps: one pre-made file per
 AW.READY_SOUNDS = {
 	{ key = "chime", label = "Chime", file = "Chime" },
 	{ key = "gentle", label = "Gentle chime (soft)", file = "GentleChime" },
+	{ key = "friendchime", label = "Friend chime (like friend online)", file = "FriendChime" },
 	{ key = "ding", label = "Ding", file = "Ding" },
 	{ key = "pings", label = "Double ping", file = "Pings" },
 	{ key = "sparkle", label = "Sparkle", file = "Sparkle" },
