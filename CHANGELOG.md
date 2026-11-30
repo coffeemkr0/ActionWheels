@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.3
 - **Choose the ready sound's volume.** A **Sound volume** slider (20% to 100%, in steps of 20) on the Tracker tab sets how loud it is. Test it with **Test the sound**.
 - **Two softer sounds:** **Soft sparkle** (a mellower, lower version of Sparkle) and **Gentle chime**.
 - **Rising chime:** a bright two-note rising chime in the spirit of a "friend came online" sound.
