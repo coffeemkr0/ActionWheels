@@ -11,6 +11,7 @@ local AW = ActionWheels
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local READY_SHOW = 6 -- seconds an automatically tracked icon stays visible after it is ready
 local MIN_COOLDOWN = 2.0 -- a "cooldown" shorter than this is not announced as ready (global cooldowns, blips)
+local DEAD_GRACE = 4    -- seconds after coming back to life before ready alerts resume
 local HOLD_TICKS = 3     -- how many updates (0.2 s each) a vanished cooldown must stay gone before we believe it
 local frame
 local icons = {}
@@ -257,6 +258,15 @@ function AW.TrackerUpdate()
 	if not (frame and cfg and ActionWheelsDB.profile) then return end
 	if cfg.hide then frame:Hide() return end
 	local now = GetTime()
+	-- While you are dead or a ghost (and for a few seconds after), the game's cooldown numbers can't be
+	-- trusted, and "a spell is ready" is no use to you: keep tracking quietly but announce nothing.
+	local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") and true or false
+	if dead ~= (AW.trackerWasDead or false) then
+		AW.trackerWasDead = dead
+		AW.Log("strip: player is now " .. (dead and "dead / a ghost: ready alerts paused" or "alive: ready alerts resume in a few seconds"))
+	end
+	if dead then AW.trackerDeadAt = now end
+	local quiet = dead or (AW.trackerDeadAt ~= nil and now - AW.trackerDeadAt < DEAD_GRACE)
 	local size = cfg.size or 36
 	local gap = 4
 	local step = size + gap
@@ -323,7 +333,13 @@ function AW.TrackerUpdate()
 					g.secret and "(hidden)" or (g.start and string.format("start=%.2f dur=%.2f", g.start, g.dur) or "none")))
 			end
 		end
-		if AW.TrackerTransition(e, running, now) then AW.TrackerReady(ic) end
+		if AW.TrackerTransition(e, running, now) then
+			if quiet then
+				AW.Log("strip: " .. e.name .. " finished while dead (or just after): no alert")
+			else
+				AW.TrackerReady(ic)
+			end
+		end
 		if AW.TrackerVisible(e, running, now) then
 			shown = shown + 1
 			ic:SetWidth(size)

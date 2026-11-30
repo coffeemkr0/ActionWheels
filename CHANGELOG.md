@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Fix: the cooldown strip's ready sound could go off while you were dead.** While you are dead or a ghost (and for 4 seconds after you come back) the strip keeps tracking quietly but no longer flashes or plays a sound, because a spell finishing then is no use to you and the game's cooldown numbers can't be trusted. The log (`/aw log`) now notes when you die and revive, and when an alert was skipped for that reason.
+
 ## 1.1.3
 - **Choose the ready sound's volume.** A **Sound volume** slider (20% to 100%, in steps of 20) on the Tracker tab sets how loud it is. Test it with **Test the sound**.
 - **Two softer sounds:** **Soft sparkle** (a mellower, lower version of Sparkle) and **Gentle chime**.

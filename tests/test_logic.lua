@@ -1595,6 +1595,43 @@ eq(entryA.wasRunning, false, "but a cooldown that stays gone is accepted (it was
 GetSpellCooldown = savedCd2
 AW.Slash("reset")
 
+-- ===== no ready alerts while dead =====
+;(function()
+	local realGT, realDead, realCd, realReady = GetTime, UnitIsDeadOrGhost, GetSpellCooldown, AW.TrackerReady
+	local clock = 5000
+	GetTime = function() return clock end
+	AW.Slash("reset")
+	AW.P().wheels.main.items[1] = { type = "spell", spell = "Spell A", track = true }
+	AW.TrackerRefresh()
+	local cd = { ["Spell A"] = { clock, 60 } }
+	GetSpellCooldown = function(x) local c = cd[x]; if c then return c[1], c[2], 1 end return 0, 0, 0 end
+	local ready = 0
+	AW.TrackerReady = function() ready = ready + 1 end
+	local dead = false
+	UnitIsDeadOrGhost = function() return dead end
+	AW.TrackerUpdate()
+	-- you die while it is cooling down, and it finishes while you are dead
+	clock = clock + 10; dead = true; AW.TrackerUpdate()
+	clock = clock + 60; cd = {}; AW.TrackerUpdate()
+	eq(ready, 0, "a cooldown that finishes while you are dead is not announced")
+	eq(string.find(table.concat(AW.LogLines(), "\n"), "finished while dead", 1, true) ~= nil, true, "and the log says it was skipped")
+	-- the game reports nothing while you are a ghost: not announced either, and nothing is left half-way
+	cd = { ["Spell A"] = { clock, 60 } }; dead = false; AW.TrackerUpdate()
+	clock = clock + 10; dead = true; AW.TrackerUpdate()
+	cd = {}; clock = clock + 1; AW.TrackerUpdate(); AW.TrackerUpdate(); AW.TrackerUpdate(); AW.TrackerUpdate()
+	eq(ready, 0, "numbers that vanish while you are a ghost are not announced")
+	-- brought back: a few seconds of grace
+	cd = { ["Spell A"] = { clock, 60 } }; dead = false; clock = clock + 1; AW.TrackerUpdate()
+	clock = clock + 10; cd = {}; AW.TrackerUpdate()
+	eq(ready, 0, "still quiet just after you come back to life")
+	-- later it works as before
+	cd = { ["Spell A"] = { clock, 30 } }; clock = clock + 1; AW.TrackerUpdate()
+	clock = clock + 40; cd = {}; AW.TrackerUpdate()
+	eq(ready, 1, "a real cooldown finishing while you are alive is announced")
+	AW.TrackerReady, GetTime, UnitIsDeadOrGhost, GetSpellCooldown = realReady, realGT, realDead, realCd
+	AW.Slash("reset")
+end)()
+
 -- ===== the debug log =====
 AW.Slash("reset")
 eq(ActionWheelsDB.logOn, true, "the log records by default")
