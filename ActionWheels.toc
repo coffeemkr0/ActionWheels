@@ -3,7 +3,7 @@
 ## Notes: Radial, customizable action bars. Cast spells, use items, run macros and command your pet from a wheel at your cursor - in combat too.
 ## Author: coffeemkr0
 ## IconTexture: Interface\AddOns\ActionWheels\Textures\AddonIcon
-## Version: 1.1.3
+## Version: 1.1.4
 ## SavedVariables: ActionWheelsDB
 ## SavedVariablesPerCharacter: ActionWheelsCharDB
 Core.lua

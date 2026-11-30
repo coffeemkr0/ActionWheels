@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.4
 - **Fix: the cooldown strip's ready sound could go off while you were dead.** While you are dead or a ghost (and for 4 seconds after you come back) the strip keeps tracking quietly but no longer flashes or plays a sound, because a spell finishing then is no use to you and the game's cooldown numbers can't be trusted. The log (`/aw log`) now notes when you die and revive, and when an alert was skipped for that reason.
 
 ## 1.1.3
