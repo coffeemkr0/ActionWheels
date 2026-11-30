@@ -7,6 +7,8 @@
 
 **Radial, customizable action bars for WoW Classic-era clients (Interface 16001).** Press a key and a wheel of actions appears at your cursor. Click a slice to cast a spell, use an item, run a macro, command your pet or open another wheel. It works in combat.
 
+<p align="center"><img src="docs/wheel.png" alt="An ActionWheels wheel in the game: a ring of spell, item and pet icons around the wheel name and page arrows" width="377"></p>
+
 | | |
 |---|---|
 | **Download** | [**Latest release**](https://github.com/coffeemkr0/ActionWheels/releases/latest) &middot; [All releases](https://github.com/coffeemkr0/ActionWheels/releases) |
