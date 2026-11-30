@@ -182,13 +182,13 @@ local function BuildIcon(i)
 	return ic
 end
 
--- The "ready" sounds you can pick: our own short sounds (Sounds folder) and a few of the game's.
+-- The "ready" sounds you can pick: short sounds made for ActionWheels (Sounds folder), each at five volumes.
 local SOUND_DIR = "Interface\\AddOns\\ActionWheels\\Sounds\\"
 AW.SOUND_LEVELS = { 20, 40, 60, 80, 100 } -- volume steps: one pre-made file per step (the game can't change a file's volume)
 AW.READY_SOUNDS = {
 	{ key = "chime", label = "Chime", file = "Chime" },
 	{ key = "gentle", label = "Gentle chime (soft)", file = "GentleChime" },
-	{ key = "friendchime", label = "Friend chime (like friend online)", file = "FriendChime" },
+	{ key = "rising", label = "Rising chime", file = "RisingChime" },
 	{ key = "ding", label = "Ding", file = "Ding" },
 	{ key = "pings", label = "Double ping", file = "Pings" },
 	{ key = "sparkle", label = "Sparkle", file = "Sparkle" },
@@ -197,13 +197,6 @@ AW.READY_SOUNDS = {
 	{ key = "pop", label = "Pop", file = "Pop" },
 	{ key = "tick", label = "Tick (quiet)", file = "Tick" },
 	{ key = "alert", label = "Alert beeps", file = "Alert" },
-	{ key = "ready", label = "Ready check (game)", kit = "READY_CHECK", old = "ReadyCheck" },
-	{ key = "raid", label = "Raid warning (game)", kit = "RAID_WARNING", old = "RaidWarning" },
-	{ key = "quest", label = "Quest complete (game)", kit = "IG_QUEST_LIST_COMPLETE", old = "igQuestListComplete" },
-	{ key = "ping", label = "Map ping (game)", kit = "MAP_PING", old = "MapPing" },
-	{ key = "alarm", label = "Alarm clock (game)", kit = "ALARM_CLOCK_WARNING_3", old = "AlarmClockWarning3" },
-	{ key = "friend", label = "Friend comes online (game)", kit = "UI_BNET_TOAST", old = 18019 },
-	{ key = "friend2", label = "Friend online, alternate (game)", kit = "FRIEND_LIST_ONLINE", old = 7996 },
 }
 AW.DEFAULT_READY_SOUND = "chime"
 
@@ -218,18 +211,19 @@ function AW.SoundLevel(v)
 	return best
 end
 
+-- Is this one of the sounds? (Saved settings can name one that no longer exists.)
+function AW.ReadySoundKnown(key)
+	for _, s in ipairs(AW.READY_SOUNDS) do if s.key == key then return true end end
+	return false
+end
+
 -- Play one of them (the Master channel, so it is heard even with sound effects turned down).
--- volume (20 to 100) applies to our own sounds; the game's own sounds always play at their normal volume.
+-- volume: 20 to 100, snapped to the nearest step.
 function AW.PlayReadySound(key, volume)
-	local def
+	local def = AW.READY_SOUNDS[1]
 	for _, s in ipairs(AW.READY_SOUNDS) do if s.key == key then def = s end end
-	def = def or AW.READY_SOUNDS[1]
-	if def.file then
-		if PlaySoundFile then
-			pcall(PlaySoundFile, SOUND_DIR .. def.file .. "_" .. AW.SoundLevel(volume) .. ".ogg", "Master")
-		end
-	elseif PlaySound then
-		pcall(PlaySound, (SOUNDKIT and SOUNDKIT[def.kit]) or def.old, "Master")
+	if PlaySoundFile then
+		pcall(PlaySoundFile, SOUND_DIR .. def.file .. "_" .. AW.SoundLevel(volume) .. ".ogg", "Master")
 	end
 	return def
 end
