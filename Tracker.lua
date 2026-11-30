@@ -201,6 +201,8 @@ AW.READY_SOUNDS = {
 	{ key = "quest", label = "Quest complete (game)", kit = "IG_QUEST_LIST_COMPLETE", old = "igQuestListComplete" },
 	{ key = "ping", label = "Map ping (game)", kit = "MAP_PING", old = "MapPing" },
 	{ key = "alarm", label = "Alarm clock (game)", kit = "ALARM_CLOCK_WARNING_3", old = "AlarmClockWarning3" },
+	{ key = "friend", label = "Friend comes online (game)", kit = "UI_BNET_TOAST", old = 18019 },
+	{ key = "friend2", label = "Friend online, alternate (game)", kit = "FRIEND_LIST_ONLINE", old = 7996 },
 }
 AW.DEFAULT_READY_SOUND = "chime"
 

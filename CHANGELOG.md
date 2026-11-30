@@ -2,7 +2,8 @@
 
 ## Unreleased
 - **Sound volume.** A **Sound volume** slider (20% to 100%, in steps of 20) on the Tracker tab sets how loud the ready sound is. It applies to ActionWheels' own sounds; the game's own sounds (marked *game*) always play at their normal volume, because the game gives addons no volume control for them.
-- **Two softer sounds:** **Soft sparkle** (a mellower, lower version of Sparkle) and **Gentle chime**. 15 sounds in all.
+- **Two softer sounds:** **Soft sparkle** (a mellower, lower version of Sparkle) and **Gentle chime**. 
+- **The "friend comes online" sound** is now one of the choices (as *Friend comes online (game)*, plus an *alternate* version in case your client plays a different sound for it). 17 sounds in all.
 
 ## 1.1.2
 - **Choose the "ready" sound.** The cooldown strip's sound is no longer one fixed beep: pick from 13 on the Tracker tab (8 short sounds made for ActionWheels and 5 of the game's own). Picking one plays it, and a **Test the sound** button plays it again, even in combat. It plays on the Master channel, so sound effects turned down don't silence it. Anyone who already had the sound on keeps the game's ready-check sound until they change it; new installs start on Chime.
