@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Choose the "ready" sound.** The cooldown strip's sound is no longer one fixed beep: pick from 13 on the Tracker tab (8 short sounds made for ActionWheels and 5 of the game's own). Picking one plays it, and a **Test the sound** button plays it again, even in combat. It plays on the Master channel, so sound effects turned down don't silence it. Anyone who already had the sound on keeps the game's ready-check sound until they change it; new installs start on Chime.
+
 ## 1.1.1
 - **Fix: the key-binding prompt was hard to read** (no background, and a stray `\n` in the text). It is now a solid box with a blue border and larger text. The same wrong file path had left the **log window** without its background and font; fixed. A test now fails if a game path is ever written that way again.
 - **Icon picker:** a **Pick...** button beside the Icon box in the slot editor opens a grid of the game's icons. Page with the arrows or the mouse wheel, search by name, filter Spells / Items, hover for the name, click to choose.
