@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.2
 - **Choose the "ready" sound.** The cooldown strip's sound is no longer one fixed beep: pick from 13 on the Tracker tab (8 short sounds made for ActionWheels and 5 of the game's own). Picking one plays it, and a **Test the sound** button plays it again, even in combat. It plays on the Master channel, so sound effects turned down don't silence it. Anyone who already had the sound on keeps the game's ready-check sound until they change it; new installs start on Chime.
 
 ## 1.1.1
