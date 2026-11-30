@@ -122,8 +122,10 @@ function AW.InitDB()
 	if ActionWheelsDB.logOn == nil then ActionWheelsDB.logOn = true end -- the debug log records by itself (see Log.lua)
 	ActionWheelsDB.log = ActionWheelsDB.log or {}
 	ActionWheelsDB.tracker = ActionWheelsDB.tracker or {}
+	-- before the sound could be chosen, "Play a sound" meant the game's ready-check sound: keep it
+	if ActionWheelsDB.tracker.sound and ActionWheelsDB.tracker.soundName == nil then ActionWheelsDB.tracker.soundName = "ready" end
 	fill(ActionWheelsDB.tracker, { hide = false, locked = true, auto = true, threshold = 30, size = 36,
-		dir = "right", flash = true, sound = false, learned = {} })
+		dir = "right", flash = true, sound = false, soundName = "chime", learned = {} })
 	local tr = ActionWheelsDB.tracker
 	tr.threshold = math.max(5, math.min(600, tonumber(tr.threshold) or 30))
 	tr.size = math.max(20, math.min(80, tonumber(tr.size) or 36))

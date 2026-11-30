@@ -13,6 +13,7 @@ trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/ActionWheels"
 cp ./*.lua ./*.xml LICENSE README.md CHANGELOG.md "$stage/ActionWheels/"
 cp -r Textures "$stage/ActionWheels/Textures"
+cp -r Sounds "$stage/ActionWheels/Sounds"
 sed "s/^## Version:.*/## Version: ${version}/" ActionWheels.toc > "$stage/ActionWheels/ActionWheels.toc"
 
 # every file the .toc lists must be in the package

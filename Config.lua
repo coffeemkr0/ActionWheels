@@ -743,6 +743,12 @@ local function BuildTrackerTab(t)
 	B:Header("Alerts and position")
 	B:Check("Flash an icon when it is ready", function() return TR().flash end, function(v) TR().flash = v end)
 	B:Check("Play a sound when it is ready", function() return TR().sound end, function(v) TR().sound = v end)
+	local soundOptions = {}
+	for _, s in ipairs(AW.READY_SOUNDS) do soundOptions[#soundOptions + 1] = { s.key, s.label } end
+	B:Cycle("Ready sound (click to change, right-click goes back)", soundOptions,
+		function() return TR().soundName end,
+		function(v) TR().soundName = v; AW.PlayReadySound(v) end)
+	B:Button("Test the sound", function() AW.PlayReadySound(TR().soundName) end, 24, "info")
 	B:Check("Unlock to move (shows a blue box to drag)", function() return not TR().locked end, function(v) TR().locked = not v; AW.TrackerRefresh() end)
 	B:Button("Reset position", function() if Locked() then return end AW.TrackerResetPosition() end, 26, "warn")
 	B:Note("Shift + drag any icon moves it even when locked.", 11)

@@ -182,6 +182,38 @@ local function BuildIcon(i)
 	return ic
 end
 
+-- The "ready" sounds you can pick: our own short sounds (Sounds folder) and a few of the game's.
+local SOUND_DIR = "Interface\\AddOns\\ActionWheels\\Sounds\\"
+AW.READY_SOUNDS = {
+	{ key = "chime", label = "Chime", file = "Chime.ogg" },
+	{ key = "ding", label = "Ding", file = "Ding.ogg" },
+	{ key = "pings", label = "Double ping", file = "Pings.ogg" },
+	{ key = "sparkle", label = "Sparkle", file = "Sparkle.ogg" },
+	{ key = "harp", label = "Harp", file = "Harp.ogg" },
+	{ key = "pop", label = "Pop", file = "Pop.ogg" },
+	{ key = "tick", label = "Tick (quiet)", file = "Tick.ogg" },
+	{ key = "alert", label = "Alert beeps", file = "Alert.ogg" },
+	{ key = "ready", label = "Ready check (game)", kit = "READY_CHECK", old = "ReadyCheck" },
+	{ key = "raid", label = "Raid warning (game)", kit = "RAID_WARNING", old = "RaidWarning" },
+	{ key = "quest", label = "Quest complete (game)", kit = "IG_QUEST_LIST_COMPLETE", old = "igQuestListComplete" },
+	{ key = "ping", label = "Map ping (game)", kit = "MAP_PING", old = "MapPing" },
+	{ key = "alarm", label = "Alarm clock (game)", kit = "ALARM_CLOCK_WARNING_3", old = "AlarmClockWarning3" },
+}
+AW.DEFAULT_READY_SOUND = "chime"
+
+-- Play one of them (the Master channel, so it is heard even with sound effects turned down).
+function AW.PlayReadySound(key)
+	local def
+	for _, s in ipairs(AW.READY_SOUNDS) do if s.key == key then def = s end end
+	def = def or AW.READY_SOUNDS[1]
+	if def.file then
+		if PlaySoundFile then pcall(PlaySoundFile, SOUND_DIR .. def.file, "Master") end
+	elseif PlaySound then
+		pcall(PlaySound, (SOUNDKIT and SOUNDKIT[def.kit]) or def.old, "Master")
+	end
+	return def
+end
+
 function AW.TrackerReady(ic)
 	local cfg = T()
 	if not cfg then return end
@@ -191,9 +223,7 @@ function AW.TrackerReady(ic)
 		ic.flash:SetAlpha(0.8)
 		ic.flash:Show()
 	end
-	if cfg.sound and PlaySound then
-		pcall(PlaySound, (SOUNDKIT and SOUNDKIT.READY_CHECK) or "ReadyCheck")
-	end
+	if cfg.sound then AW.PlayReadySound(cfg.soundName) end
 end
 
 local function Place()

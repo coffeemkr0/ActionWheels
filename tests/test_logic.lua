@@ -1892,5 +1892,51 @@ do
 	AW.CancelCapture()
 end
 
+-- ===== ready sounds =====
+;(function()
+	local played = {}
+	local realPSF, realPS, realSK = PlaySoundFile, PlaySound, SOUNDKIT
+	PlaySoundFile = function(path, ch) played[#played + 1] = { "file", path, ch } end
+	PlaySound = function(id, ch) played[#played + 1] = { "kit", id, ch } end
+	SOUNDKIT = { READY_CHECK = 8960, RAID_WARNING = 8959 }
+	local d = AW.PlayReadySound("chime")
+	eq(played[1][2], "Interface\\AddOns\\ActionWheels\\Sounds\\Chime.ogg", "our own sounds play from the Sounds folder"); eq(played[1][3], "Master", "on the Master channel")
+	AW.PlayReadySound("ready"); eq(played[2][1] .. played[2][2], "kit8960", "a game sound plays by its SOUNDKIT id")
+	SOUNDKIT = nil; AW.PlayReadySound("ready"); eq(played[3][2], "ReadyCheck", "or by its old name without SOUNDKIT")
+	AW.PlayReadySound("nonsense"); eq(string.find(played[4][2], "Chime", 1, true) ~= nil, true, "an unknown sound falls back to the first one")
+	PlaySoundFile = nil; PlaySound = nil
+	eq(pcall(AW.PlayReadySound, "chime"), true, "no sound API: nothing happens, no error")
+	local keys = {}
+	for _, s in ipairs(AW.READY_SOUNDS) do
+		eq(keys[s.key], nil, "sound key " .. s.key .. " is unique"); keys[s.key] = true
+		if s.file then
+			local fh = io.open("Sounds/" .. s.file, "rb")
+			eq(fh ~= nil, true, "the sound file " .. s.file .. " exists"); if fh then fh:close() end
+		else eq(s.kit ~= nil and s.old ~= nil, true, "game sound " .. s.key .. " has an id and a fallback name") end
+	end
+	eq(keys[AW.DEFAULT_READY_SOUND], true, "the default sound exists")
+	-- the tracker plays the chosen sound when a spell is ready
+	PlaySoundFile = function(path) played[#played + 1] = { "file", path } end
+	local tr = ActionWheelsDB.tracker
+	tr.sound, tr.soundName, tr.flash = true, "harp", false
+	local n0 = #played
+	AW.TrackerReady({})
+	eq(played[#played][2], "Interface\\AddOns\\ActionWheels\\Sounds\\Harp.ogg", "a ready spell plays the selected sound"); eq(#played, n0 + 1, "once")
+	tr.sound = false; AW.TrackerReady({}); eq(#played, n0 + 1, "and nothing when sounds are off")
+	tr.flash = true
+	PlaySoundFile, PlaySound, SOUNDKIT = realPSF, realPS, realSK
+	-- upgrading: someone who had the sound on keeps the game's ready-check sound
+	ActionWheelsDB.tracker = { sound = true }
+	AW.InitDB(); eq(ActionWheelsDB.tracker.soundName, "ready", "an existing 'sound on' keeps the ready-check sound")
+	ActionWheelsDB.tracker = {}
+	AW.InitDB(); eq(ActionWheelsDB.tracker.soundName, "chime", "a new install defaults to the chime")
+	-- the Tracker tab has the picker and a test button
+	AW.ShowConfig()
+	local sawCycle = false
+	for _, e in ipairs(AW.UI.rects) do if e.n == "button Test the sound" then sawCycle = true end end
+	eq(sawCycle, true, "the Tracker tab has a Test the sound button")
+	AW.HideConfig()
+end)()
+
 print(total .. " checks, " .. fails .. " failed")
 if fails > 0 then error("tests failed") end

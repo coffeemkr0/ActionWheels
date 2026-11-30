@@ -49,7 +49,7 @@ No keyboard needed. All of these work in combat:
 A small row of icons on screen (the **Tracker** tab, or `/aw tracker`) shows your cooldowns even with the wheel closed:
 - **Always show a spell:** tick **On the cooldown strip** on its slot in the Wheels tab. It stays on screen, dimmed with a swirl and countdown while cooling down, and green-bordered when ready.
 - **Long cooldowns automatically:** with *Add spells with long cooldowns automatically* on, any spell on your wheels whose cooldown is at least the number of seconds you set (30 by default) appears while it cools down and for a few seconds after it is ready.
-- **Ready alert:** the icon flashes (and optionally plays a sound) when a spell comes off cooldown.
+- **Ready alert:** the icon flashes (and optionally plays a sound) when a spell comes off cooldown. Choose the sound on the Tracker tab: eight short ones made for ActionWheels (Chime, Ding, Double ping, Sparkle, Harp, Pop, Tick, Alert beeps) or five of the game's own (ready check, raid warning, quest complete, map ping, alarm clock). Picking one plays it, and **Test the sound** plays it again, even in combat. Sounds play on the Master channel, so you hear them even with sound effects turned down.
 - **Moving it:** **Shift + drag** any icon of the strip. Or tick *Unlock* (or `/aw tracker unlock`) to show a blue box you can drag even when nothing is on cooldown, then lock it again. Choose the icon size and which way the row grows. It isn't clickable, and it works in combat. Items are not tracked yet.
 
 ## Editing on the wheel itself
