@@ -1900,7 +1900,7 @@ end
 	PlaySound = function(id, ch) played[#played + 1] = { "kit", id, ch } end
 	SOUNDKIT = { READY_CHECK = 8960, RAID_WARNING = 8959 }
 	local d = AW.PlayReadySound("chime")
-	eq(played[1][2], "Interface\\AddOns\\ActionWheels\\Sounds\\Chime.ogg", "our own sounds play from the Sounds folder"); eq(played[1][3], "Master", "on the Master channel")
+	eq(played[1][2], "Interface\\AddOns\\ActionWheels\\Sounds\\Chime_100.ogg", "our own sounds play from the Sounds folder (full volume by default)"); eq(played[1][3], "Master", "on the Master channel")
 	AW.PlayReadySound("ready"); eq(played[2][1] .. played[2][2], "kit8960", "a game sound plays by its SOUNDKIT id")
 	SOUNDKIT = nil; AW.PlayReadySound("ready"); eq(played[3][2], "ReadyCheck", "or by its old name without SOUNDKIT")
 	AW.PlayReadySound("nonsense"); eq(string.find(played[4][2], "Chime", 1, true) ~= nil, true, "an unknown sound falls back to the first one")
@@ -1910,8 +1910,10 @@ end
 	for _, s in ipairs(AW.READY_SOUNDS) do
 		eq(keys[s.key], nil, "sound key " .. s.key .. " is unique"); keys[s.key] = true
 		if s.file then
-			local fh = io.open("Sounds/" .. s.file, "rb")
-			eq(fh ~= nil, true, "the sound file " .. s.file .. " exists"); if fh then fh:close() end
+			for _, lv in ipairs(AW.SOUND_LEVELS) do
+				local fh = io.open("Sounds/" .. s.file .. "_" .. lv .. ".ogg", "rb")
+				eq(fh ~= nil, true, "the sound file " .. s.file .. " exists at " .. lv .. "%"); if fh then fh:close() end
+			end
 		else eq(s.kit ~= nil and s.old ~= nil, true, "game sound " .. s.key .. " has an id and a fallback name") end
 	end
 	eq(keys[AW.DEFAULT_READY_SOUND], true, "the default sound exists")
@@ -1921,15 +1923,26 @@ end
 	tr.sound, tr.soundName, tr.flash = true, "harp", false
 	local n0 = #played
 	AW.TrackerReady({})
-	eq(played[#played][2], "Interface\\AddOns\\ActionWheels\\Sounds\\Harp.ogg", "a ready spell plays the selected sound"); eq(#played, n0 + 1, "once")
-	tr.sound = false; AW.TrackerReady({}); eq(#played, n0 + 1, "and nothing when sounds are off")
+	eq(played[#played][2], "Interface\\AddOns\\ActionWheels\\Sounds\\Harp_100.ogg", "a ready spell plays the selected sound"); eq(#played, n0 + 1, "once")
+	tr.soundVolume = 40; AW.TrackerReady({})
+	eq(played[#played][2], "Interface\\AddOns\\ActionWheels\\Sounds\\Harp_40.ogg", "the volume picks the matching pre-made file")
+	AW.PlayReadySound("harp", 55); eq(played[#played][2], "Interface\\AddOns\\ActionWheels\\Sounds\\Harp_60.ogg", "in-between values use the nearest step")
+	AW.PlayReadySound("harp", 5); eq(played[#played][2], "Interface\\AddOns\\ActionWheels\\Sounds\\Harp_20.ogg", "very low values use the quietest step")
+	AW.PlayReadySound("harp", 500); eq(played[#played][2], "Interface\\AddOns\\ActionWheels\\Sounds\\Harp_100.ogg", "and very high ones the loudest")
+	AW.PlayReadySound("harp"); eq(played[#played][2], "Interface\\AddOns\\ActionWheels\\Sounds\\Harp_100.ogg", "no volume given: full")
+	eq(AW.SoundLevel("junk"), 100, "an unreadable volume is full")
+	tr.soundVolume = 100
+	n0 = #played
+	tr.sound = false; AW.TrackerReady({}); eq(#played, n0, "and nothing when sounds are off")
 	tr.flash = true
 	PlaySoundFile, PlaySound, SOUNDKIT = realPSF, realPS, realSK
 	-- upgrading: someone who had the sound on keeps the game's ready-check sound
 	ActionWheelsDB.tracker = { sound = true }
 	AW.InitDB(); eq(ActionWheelsDB.tracker.soundName, "ready", "an existing 'sound on' keeps the ready-check sound")
 	ActionWheelsDB.tracker = {}
-	AW.InitDB(); eq(ActionWheelsDB.tracker.soundName, "chime", "a new install defaults to the chime")
+	AW.InitDB(); eq(ActionWheelsDB.tracker.soundName, "chime", "a new install defaults to the chime"); eq(ActionWheelsDB.tracker.soundVolume, 100, "at full volume")
+	ActionWheelsDB.tracker = { soundVolume = 47 }; AW.InitDB(); eq(ActionWheelsDB.tracker.soundVolume, 40, "a saved volume is snapped to a step")
+	ActionWheelsDB.tracker = {}; AW.InitDB()
 	-- the Tracker tab has the picker and a test button
 	AW.ShowConfig()
 	local sawCycle = false

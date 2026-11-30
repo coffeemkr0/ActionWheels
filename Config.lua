@@ -747,8 +747,11 @@ local function BuildTrackerTab(t)
 	for _, s in ipairs(AW.READY_SOUNDS) do soundOptions[#soundOptions + 1] = { s.key, s.label } end
 	B:Cycle("Ready sound (click to change, right-click goes back)", soundOptions,
 		function() return TR().soundName end,
-		function(v) TR().soundName = v; AW.PlayReadySound(v) end)
-	B:Button("Test the sound", function() AW.PlayReadySound(TR().soundName) end, 24, "info")
+		function(v) TR().soundName = v; AW.PlayReadySound(v, TR().soundVolume) end)
+	local vol = B:Slider("Sound volume (our own sounds)", 20, 100, 20,
+		function() return TR().soundVolume end,
+		function(v) TR().soundVolume = AW.SoundLevel(v) end, "%d%%")
+	B:Button("Test the sound", function() AW.PlayReadySound(TR().soundName, TR().soundVolume) end, 24, "info")
 	B:Check("Unlock to move (shows a blue box to drag)", function() return not TR().locked end, function(v) TR().locked = not v; AW.TrackerRefresh() end)
 	B:Button("Reset position", function() if Locked() then return end AW.TrackerResetPosition() end, 26, "warn")
 	B:Note("Shift + drag any icon moves it even when locked.", 11)

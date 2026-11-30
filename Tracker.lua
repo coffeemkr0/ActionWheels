@@ -184,15 +184,18 @@ end
 
 -- The "ready" sounds you can pick: our own short sounds (Sounds folder) and a few of the game's.
 local SOUND_DIR = "Interface\\AddOns\\ActionWheels\\Sounds\\"
+AW.SOUND_LEVELS = { 20, 40, 60, 80, 100 } -- volume steps: one pre-made file per step (the game can't change a file's volume)
 AW.READY_SOUNDS = {
-	{ key = "chime", label = "Chime", file = "Chime.ogg" },
-	{ key = "ding", label = "Ding", file = "Ding.ogg" },
-	{ key = "pings", label = "Double ping", file = "Pings.ogg" },
-	{ key = "sparkle", label = "Sparkle", file = "Sparkle.ogg" },
-	{ key = "harp", label = "Harp", file = "Harp.ogg" },
-	{ key = "pop", label = "Pop", file = "Pop.ogg" },
-	{ key = "tick", label = "Tick (quiet)", file = "Tick.ogg" },
-	{ key = "alert", label = "Alert beeps", file = "Alert.ogg" },
+	{ key = "chime", label = "Chime", file = "Chime" },
+	{ key = "gentle", label = "Gentle chime (soft)", file = "GentleChime" },
+	{ key = "ding", label = "Ding", file = "Ding" },
+	{ key = "pings", label = "Double ping", file = "Pings" },
+	{ key = "sparkle", label = "Sparkle", file = "Sparkle" },
+	{ key = "softsparkle", label = "Soft sparkle (soft)", file = "SoftSparkle" },
+	{ key = "harp", label = "Harp", file = "Harp" },
+	{ key = "pop", label = "Pop", file = "Pop" },
+	{ key = "tick", label = "Tick (quiet)", file = "Tick" },
+	{ key = "alert", label = "Alert beeps", file = "Alert" },
 	{ key = "ready", label = "Ready check (game)", kit = "READY_CHECK", old = "ReadyCheck" },
 	{ key = "raid", label = "Raid warning (game)", kit = "RAID_WARNING", old = "RaidWarning" },
 	{ key = "quest", label = "Quest complete (game)", kit = "IG_QUEST_LIST_COMPLETE", old = "igQuestListComplete" },
@@ -201,13 +204,27 @@ AW.READY_SOUNDS = {
 }
 AW.DEFAULT_READY_SOUND = "chime"
 
+-- The volume step (20, 40, 60, 80 or 100) closest to a value.
+function AW.SoundLevel(v)
+	v = tonumber(v) or 100
+	local best = AW.SOUND_LEVELS[#AW.SOUND_LEVELS]
+	local gap = math.huge
+	for _, lv in ipairs(AW.SOUND_LEVELS) do
+		if math.abs(lv - v) < gap then best, gap = lv, math.abs(lv - v) end
+	end
+	return best
+end
+
 -- Play one of them (the Master channel, so it is heard even with sound effects turned down).
-function AW.PlayReadySound(key)
+-- volume (20 to 100) applies to our own sounds; the game's own sounds always play at their normal volume.
+function AW.PlayReadySound(key, volume)
 	local def
 	for _, s in ipairs(AW.READY_SOUNDS) do if s.key == key then def = s end end
 	def = def or AW.READY_SOUNDS[1]
 	if def.file then
-		if PlaySoundFile then pcall(PlaySoundFile, SOUND_DIR .. def.file, "Master") end
+		if PlaySoundFile then
+			pcall(PlaySoundFile, SOUND_DIR .. def.file .. "_" .. AW.SoundLevel(volume) .. ".ogg", "Master")
+		end
 	elseif PlaySound then
 		pcall(PlaySound, (SOUNDKIT and SOUNDKIT[def.kit]) or def.old, "Master")
 	end
@@ -223,7 +240,7 @@ function AW.TrackerReady(ic)
 		ic.flash:SetAlpha(0.8)
 		ic.flash:Show()
 	end
-	if cfg.sound then AW.PlayReadySound(cfg.soundName) end
+	if cfg.sound then AW.PlayReadySound(cfg.soundName, cfg.soundVolume) end
 end
 
 local function Place()
